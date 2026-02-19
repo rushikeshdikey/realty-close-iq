@@ -52,7 +52,7 @@ export default function Sidebar({ role, userName }: SidebarProps) {
       <div className="flex items-center justify-between p-4 border-b border-gray-800">
         {!collapsed && (
           <div>
-            <h1 className="text-lg font-bold text-white">RealtyCopilot</h1>
+            <h1 className="text-lg font-bold text-white">CloseIQ</h1>
             <p className="text-xs text-gray-400">AI Sales Co-Pilot</p>
           </div>
         )}

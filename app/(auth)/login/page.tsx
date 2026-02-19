@@ -38,7 +38,7 @@ export default function LoginPage() {
           <div className="inline-flex items-center justify-center w-14 h-14 bg-indigo-600 rounded-xl mb-4">
             <Building2 className="w-7 h-7 text-white" />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">RealtyCopilot</h1>
+          <h1 className="text-2xl font-bold text-gray-900">CloseIQ</h1>
           <p className="text-sm text-gray-500 mt-1">AI Sales Co-Pilot for Real Estate</p>
         </div>
 

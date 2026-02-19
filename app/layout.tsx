@@ -6,7 +6,7 @@ import { SessionProvider } from 'next-auth/react'
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'RealtyCopilot — AI Sales Co-Pilot for Real Estate',
+  title: 'CloseIQ — AI Sales Co-Pilot for Real Estate',
   description: 'AI-powered sales co-pilot for Indian real estate builders',
 }
 
