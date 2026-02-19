@@ -1,0 +1,188 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Builder {
+  id        String    @id @default(cuid())
+  name      String
+  gstin     String?
+  logo      String?
+  agents    Agent[]
+  projects  Project[]
+  leads     Lead[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Agent {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  passwordHash String
+  phone        String
+  language     String        @default("hi-IN")
+  role         Role          @default(AGENT)
+  builderId    String
+  builder      Builder       @relation(fields: [builderId], references: [id])
+  leads        Lead[]
+  callSessions CallSession[]
+  createdAt    DateTime      @default(now())
+}
+
+enum Role {
+  BUILDER_ADMIN
+  AGENT
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  location    String
+  rera        String?
+  description String?
+  amenities   String[]
+  builderId   String
+  builder     Builder  @relation(fields: [builderId], references: [id])
+  units       Unit[]
+  scripts     Script[]
+  leads       Lead[]
+  createdAt   DateTime @default(now())
+}
+
+model Unit {
+  id        String     @id @default(cuid())
+  config    String
+  floor     Int?
+  areaSqft  Float
+  priceMin  Float
+  priceMax  Float
+  status    UnitStatus @default(AVAILABLE)
+  projectId String
+  project   Project    @relation(fields: [projectId], references: [id])
+}
+
+enum UnitStatus {
+  AVAILABLE
+  HOLD
+  BOOKED
+}
+
+model Lead {
+  id           String        @id @default(cuid())
+  name         String
+  phone        String
+  email        String?
+  source       LeadSource    @default(OTHER)
+  budget       Float?
+  configPref   String?
+  language     String        @default("hi-IN")
+  notes        String?
+  status       LeadStatus    @default(NEW)
+  builderId    String
+  builder      Builder       @relation(fields: [builderId], references: [id])
+  projectId    String?
+  project      Project?      @relation(fields: [projectId], references: [id])
+  agentId      String?
+  agent        Agent?        @relation(fields: [agentId], references: [id])
+  callSessions CallSession[]
+  followUps    FollowUp[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+enum LeadSource {
+  MAGICBRICKS
+  NINETYNINE
+  HOUSING
+  WALKIN
+  REFERRAL
+  META
+  OTHER
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  WARM
+  HOT
+  SITE_VISIT
+  NEGOTIATION
+  BOOKED
+  LOST
+}
+
+model CallSession {
+  id               String      @id @default(cuid())
+  leadId           String
+  lead             Lead        @relation(fields: [leadId], references: [id])
+  agentId          String
+  agent            Agent       @relation(fields: [agentId], references: [id])
+  durationSeconds  Int?
+  transcript       String?
+  aiSummary        String?
+  languageDetected String?
+  objectionsHit    String[]
+  scriptsUsed      String[]
+  outcome          CallOutcome @default(CONNECTED)
+  agentNotes       String?
+  nextAction       String?
+  recordingUrl     String?
+  followUpCreated  Boolean     @default(false)
+  createdAt        DateTime    @default(now())
+}
+
+enum CallOutcome {
+  CONNECTED
+  NOT_REACHABLE
+  CALLBACK_REQUESTED
+  SITE_VISIT_FIXED
+  REJECTED
+  WRONG_NUMBER
+}
+
+model Script {
+  id        String     @id @default(cuid())
+  type      ScriptType
+  trigger   String?
+  title     String
+  content   Json
+  projectId String?
+  project   Project?   @relation(fields: [projectId], references: [id])
+  isGlobal  Boolean    @default(false)
+  useCount  Int        @default(0)
+  rating    Float?
+  createdAt DateTime   @default(now())
+}
+
+enum ScriptType {
+  OPENER
+  DISCOVERY
+  PITCH
+  OBJECTION
+  CLOSE
+  FOLLOWUP
+}
+
+model FollowUp {
+  id        String       @id @default(cuid())
+  leadId    String
+  lead      Lead         @relation(fields: [leadId], references: [id])
+  dueAt     DateTime
+  type      FollowUpType
+  message   String?
+  language  String?
+  done      Boolean      @default(false)
+  createdAt DateTime     @default(now())
+}
+
+enum FollowUpType {
+  CALL
+  WHATSAPP
+  SMS
+  SITE_VISIT
+}
