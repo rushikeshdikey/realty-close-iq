@@ -1,10 +1,16 @@
 const SARVAM_BASE_URL = process.env.SARVAM_BASE_URL || 'https://api.sarvam.ai'
 
+function getApiKey(): string {
+  const key = process.env.SARVAM_API_KEY
+  if (!key) throw new Error('SARVAM_API_KEY is not configured in .env.local')
+  return key
+}
+
 export async function textToSpeech(text: string, language: string) {
   const response = await fetch(`${SARVAM_BASE_URL}/text-to-speech`, {
     method: 'POST',
     headers: {
-      'api-subscription-key': process.env.SARVAM_API_KEY!,
+      'api-subscription-key': getApiKey(),
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
@@ -33,7 +39,7 @@ export async function translateText(
   const response = await fetch(`${SARVAM_BASE_URL}/translate`, {
     method: 'POST',
     headers: {
-      'api-subscription-key': process.env.SARVAM_API_KEY!,
+      'api-subscription-key': getApiKey(),
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({

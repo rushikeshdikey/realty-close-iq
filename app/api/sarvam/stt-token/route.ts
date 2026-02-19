@@ -7,8 +7,13 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  // Return the API key securely (only via authenticated API call)
-  return NextResponse.json({
-    apiKey: process.env.SARVAM_API_KEY,
-  })
+  const apiKey = process.env.SARVAM_API_KEY
+  if (!apiKey) {
+    return NextResponse.json(
+      { error: 'SARVAM_API_KEY is not configured' },
+      { status: 500 }
+    )
+  }
+
+  return NextResponse.json({ apiKey })
 }

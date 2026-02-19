@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useCallback, useRef, useEffect } from 'react'
-import type { CallScreenState } from '@/types'
+import type { CallScreenState, CallSummaryResponse } from '@/types'
 
 const initialState: CallScreenState = {
   isCallActive: false,
@@ -27,8 +27,20 @@ export function useCallSession(leadId: string) {
   const [state, setState] = useState<CallScreenState>(initialState)
   const timerRef = useRef<NodeJS.Timeout | null>(null)
 
+  // Use refs to avoid stale closures in submitOutcome
+  const transcriptRef = useRef('')
+  const durationRef = useRef(0)
+  const sessionIdRef = useRef<string | null>(null)
+  const objectionsHistoryRef = useRef<string[]>([])
+
+  // Keep refs in sync with state
+  useEffect(() => {
+    transcriptRef.current = state.transcript
+    durationRef.current = state.durationSeconds
+    sessionIdRef.current = state.callSessionId
+  }, [state.transcript, state.durationSeconds, state.callSessionId])
+
   const startCall = useCallback(async () => {
-    // Create call session
     const res = await fetch('/api/calls', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -36,14 +48,17 @@ export function useCallSession(leadId: string) {
     })
     const data = await res.json()
 
+    objectionsHistoryRef.current = []
+    sessionIdRef.current = data.id
+
     setState((prev) => ({
       ...prev,
       isCallActive: true,
       callSessionId: data.id,
       durationSeconds: 0,
+      transcript: '',
     }))
 
-    // Start timer
     timerRef.current = setInterval(() => {
       setState((prev) => ({
         ...prev,
@@ -52,28 +67,48 @@ export function useCallSession(leadId: string) {
     }, 1000)
   }, [leadId])
 
-  const endCall = useCallback(async (outcome: string, notes: string) => {
-    if (timerRef.current) clearInterval(timerRef.current)
-
-    if (state.callSessionId) {
-      await fetch(`/api/calls/${state.callSessionId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          durationSeconds: state.durationSeconds,
-          outcome,
-          agentNotes: notes,
-          transcript: state.transcript,
-          objectionsHit: state.detectedObjection ? [state.detectedObjection] : [],
-        }),
-      })
+  const stopCall = useCallback(() => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current)
+      timerRef.current = null
     }
-
     setState((prev) => ({
       ...prev,
       isCallActive: false,
+      isMicActive: false,
     }))
-  }, [state.callSessionId, state.durationSeconds, state.transcript, state.detectedObjection])
+  }, [])
+
+  const submitOutcome = useCallback(async (outcome: string, notes: string) => {
+    const id = sessionIdRef.current
+    if (!id) return
+
+    await fetch(`/api/calls/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        durationSeconds: durationRef.current,
+        outcome,
+        agentNotes: notes,
+        transcript: transcriptRef.current,
+        objectionsHit: [...new Set(objectionsHistoryRef.current)],
+      }),
+    })
+  }, [])
+
+  const generateSummary = useCallback(async (): Promise<CallSummaryResponse | null> => {
+    const id = sessionIdRef.current
+    if (!id) return null
+
+    const res = await fetch('/api/ai/summary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: id }),
+    })
+
+    if (!res.ok) return null
+    return res.json()
+  }, [])
 
   const appendTranscript = useCallback((chunk: string) => {
     setState((prev) => ({
@@ -91,6 +126,9 @@ export function useCallSession(leadId: string) {
   }, [])
 
   const setObjection = useCallback((objection: string | null) => {
+    if (objection) {
+      objectionsHistoryRef.current.push(objection)
+    }
     setState((prev) => ({ ...prev, detectedObjection: objection }))
   }, [])
 
@@ -102,7 +140,10 @@ export function useCallSession(leadId: string) {
     setState((prev) => ({ ...prev, isGeneratingScript: generating }))
   }, [])
 
-  // Cleanup timer on unmount
+  const setMicActive = useCallback((active: boolean) => {
+    setState((prev) => ({ ...prev, isMicActive: active }))
+  }, [])
+
   useEffect(() => {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
@@ -112,11 +153,14 @@ export function useCallSession(leadId: string) {
   return {
     state,
     startCall,
-    endCall,
+    stopCall,
+    submitOutcome,
+    generateSummary,
     appendTranscript,
     toggleChecklist,
     setObjection,
     setObjectionCard,
     setGeneratingScript,
+    setMicActive,
   }
 }

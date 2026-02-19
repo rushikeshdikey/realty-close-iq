@@ -1,8 +1,12 @@
 import Anthropic from '@anthropic-ai/sdk'
 
-const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY,
-})
+function getClient() {
+  const apiKey = process.env.ANTHROPIC_API_KEY
+  if (!apiKey) {
+    throw new Error('ANTHROPIC_API_KEY is not configured in .env.local')
+  }
+  return new Anthropic({ apiKey })
+}
 
 export async function generateCallBrief(
   lead: {
@@ -43,8 +47,8 @@ Keep each point under 20 words. Be specific and actionable. Use natural Hinglish
 Format as JSON: { "points": ["...", "...", "..."], "suggestedOpener": "..." }
 `
 
-  const message = await anthropic.messages.create({
-    model: 'claude-sonnet-4-6',
+  const message = await getClient().messages.create({
+    model: 'claude-sonnet-4-5-20250929',
     max_tokens: 500,
     messages: [{ role: 'user', content: prompt }],
   })
@@ -88,8 +92,8 @@ Return JSON:
 }
 `
 
-  const message = await anthropic.messages.create({
-    model: 'claude-sonnet-4-6',
+  const message = await getClient().messages.create({
+    model: 'claude-sonnet-4-5-20250929',
     max_tokens: 800,
     messages: [{ role: 'user', content: prompt }],
   })
@@ -127,8 +131,8 @@ Generate a structured summary as JSON:
 }
 `
 
-  const message = await anthropic.messages.create({
-    model: 'claude-sonnet-4-6',
+  const message = await getClient().messages.create({
+    model: 'claude-sonnet-4-5-20250929',
     max_tokens: 800,
     messages: [{ role: 'user', content: prompt }],
   })
@@ -158,8 +162,8 @@ Requirements:
 - Output ONLY the message text, nothing else
 `
 
-  const message = await anthropic.messages.create({
-    model: 'claude-sonnet-4-6',
+  const message = await getClient().messages.create({
+    model: 'claude-sonnet-4-5-20250929',
     max_tokens: 300,
     messages: [{ role: 'user', content: prompt }],
   })

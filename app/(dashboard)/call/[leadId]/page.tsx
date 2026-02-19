@@ -11,9 +11,8 @@ import {
   AlertTriangle,
   CheckSquare,
   Square,
-  ChevronDown,
   Calendar,
-  PhoneCallback,
+  PhoneForwarded,
   ClipboardCheck,
   X,
   Loader2,
@@ -21,9 +20,15 @@ import {
   User,
   FileText,
   MapPin,
+  Volume2,
+  VolumeX,
 } from 'lucide-react'
-import type { CallScreenState, AiBriefResponse, ObjectionScriptResponse } from '@/types'
-import { detectObjection, getObjectionLabel } from '@/lib/objection-detector'
+import type { CallScreenState, AiBriefResponse, ObjectionScriptResponse, CallSummaryResponse } from '@/types'
+import { getObjectionLabel } from '@/lib/objection-detector'
+import { useCallSession } from '@/hooks/useCallSession'
+import { useSarvamSTT } from '@/hooks/useSarvamSTT'
+import { useSarvamTTS } from '@/hooks/useSarvamTTS'
+import { useObjectionDetector } from '@/hooks/useObjectionDetector'
 
 type CallOutcomeType =
   | 'CONNECTED'
@@ -147,35 +152,90 @@ export default function LiveCallScreen() {
   const params = useParams()
   const router = useRouter()
   const leadId = params.leadId as string
-  const timerRef = useRef<NodeJS.Timeout | null>(null)
   const transcriptEndRef = useRef<HTMLDivElement>(null)
 
+  // Page-level state
   const [lead, setLead] = useState<LeadInfo | null>(null)
   const [brief, setBrief] = useState<AiBriefResponse | null>(null)
   const [isBriefLoading, setIsBriefLoading] = useState(true)
   const [showOutcomeModal, setShowOutcomeModal] = useState(false)
   const [isSubmittingOutcome, setIsSubmittingOutcome] = useState(false)
   const [transcriptInput, setTranscriptInput] = useState('')
+  const [postCallSummary, setPostCallSummary] = useState<CallSummaryResponse | null>(null)
+  const [isSummaryLoading, setIsSummaryLoading] = useState(false)
+  const [callEnded, setCallEnded] = useState(false)
 
-  const [callState, setCallState] = useState<CallScreenState>({
-    isCallActive: false,
-    durationSeconds: 0,
-    transcript: '',
-    currentChunk: '',
-    detectedObjection: null,
-    activeObjectionCard: null,
-    checklist: {
-      opened: false,
-      budgetAsked: false,
-      projectPresented: false,
-      objectionHandled: false,
-      siteVisitAsked: false,
-      nextStepSet: false,
+  // === HOOKS ===
+
+  // 1. Call session management
+  const {
+    state: callState,
+    startCall,
+    stopCall,
+    submitOutcome,
+    generateSummary,
+    appendTranscript,
+    toggleChecklist,
+    setObjection,
+    setObjectionCard,
+    setGeneratingScript,
+    setMicActive,
+  } = useCallSession(leadId)
+
+  // 2. Objection detection
+  const fetchObjectionScript = useCallback(async (objectionType: string) => {
+    setGeneratingScript(true)
+    try {
+      const res = await fetch('/api/ai/script', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ objectionType, leadId }),
+      })
+      if (res.ok) {
+        const data: ObjectionScriptResponse = await res.json()
+        setObjectionCard(data)
+        toggleChecklist('objectionHandled')
+      }
+    } catch (err) {
+      console.error('Failed to fetch script:', err)
+      setGeneratingScript(false)
+    }
+  }, [leadId, setGeneratingScript, setObjectionCard, toggleChecklist])
+
+  const { scanTranscript } = useObjectionDetector({
+    onObjectionDetected: (objectionType) => {
+      setObjection(objectionType)
+      fetchObjectionScript(objectionType)
     },
-    isMicActive: false,
-    isGeneratingScript: false,
-    callSessionId: null,
+    cooldownMs: 10000,
   })
+
+  // 3. Speech-to-Text
+  const handleTranscriptChunk = useCallback(
+    (text: string, _isFinal: boolean) => {
+      if (text.trim()) {
+        appendTranscript(text)
+        scanTranscript(text)
+      }
+    },
+    [appendTranscript, scanTranscript]
+  )
+
+  const {
+    isListening,
+    error: sttError,
+    start: startSTT,
+    stop: stopSTT,
+  } = useSarvamSTT({
+    languageCode: lead?.language || 'hi-IN',
+    onTranscript: handleTranscriptChunk,
+    onError: (err) => console.error('STT error:', err),
+  })
+
+  // 4. Text-to-Speech
+  const { isPlaying: isTTSPlaying, play: playTTS, stop: stopTTS } = useSarvamTTS()
+
+  // === EFFECTS ===
 
   // Fetch lead info
   useEffect(() => {
@@ -216,24 +276,12 @@ export default function LiveCallScreen() {
     fetchBrief()
   }, [leadId])
 
-  // Timer
-  useEffect(() => {
-    if (callState.isCallActive) {
-      timerRef.current = setInterval(() => {
-        setCallState((prev) => ({ ...prev, durationSeconds: prev.durationSeconds + 1 }))
-      }, 1000)
-    } else if (timerRef.current) {
-      clearInterval(timerRef.current)
-    }
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current)
-    }
-  }, [callState.isCallActive])
-
   // Auto-scroll transcript
   useEffect(() => {
     transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [callState.transcript])
+
+  // === HANDLERS ===
 
   const formatDuration = (seconds: number) => {
     const m = Math.floor(seconds / 60)
@@ -241,105 +289,69 @@ export default function LiveCallScreen() {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
   }
 
-  const startCall = async () => {
-    try {
-      const res = await fetch('/api/calls', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ leadId }),
-      })
-      if (res.ok) {
-        const data = await res.json()
-        setCallState((prev) => ({
-          ...prev,
-          isCallActive: true,
-          callSessionId: data.id,
-          durationSeconds: 0,
-          transcript: '',
-          checklist: { ...prev.checklist, opened: true },
-        }))
-      }
-    } catch (err) {
-      console.error('Failed to start call:', err)
+  const formatBudget = (budget: number | null) => {
+    if (!budget) return 'Not specified'
+    if (budget >= 10000000) return `₹${(budget / 10000000).toFixed(2)} Cr`
+    if (budget >= 100000) return `₹${(budget / 100000).toFixed(0)} L`
+    return `₹${budget.toLocaleString('en-IN')}`
+  }
+
+  const handleStartCall = async () => {
+    await startCall()
+  }
+
+  const handleToggleMic = async () => {
+    if (isListening) {
+      stopSTT()
+      setMicActive(false)
+    } else {
+      await startSTT()
+      setMicActive(true)
     }
   }
 
-  const endCall = () => {
-    setCallState((prev) => ({ ...prev, isCallActive: false, isMicActive: false }))
+  const handleEndCall = () => {
+    stopSTT()
+    stopTTS()
+    stopCall()
+    setCallEnded(true)
     setShowOutcomeModal(true)
   }
 
-  const toggleMic = () => {
-    setCallState((prev) => ({ ...prev, isMicActive: !prev.isMicActive }))
-  }
-
-  // MVP: Simulate transcript input
+  // Manual transcript fallback
   const handleTranscriptSubmit = () => {
     if (!transcriptInput.trim()) return
-    const newTranscript = callState.transcript
-      ? `${callState.transcript}\n${transcriptInput}`
-      : transcriptInput
-    const objection = detectObjection(newTranscript)
-
-    setCallState((prev) => ({
-      ...prev,
-      transcript: newTranscript,
-      currentChunk: transcriptInput,
-      detectedObjection: objection,
-    }))
-
-    if (objection && objection !== callState.detectedObjection) {
-      fetchObjectionScript(objection)
-    }
-
+    appendTranscript(transcriptInput)
+    scanTranscript(transcriptInput)
     setTranscriptInput('')
   }
 
-  const fetchObjectionScript = async (objectionType: string) => {
-    setCallState((prev) => ({ ...prev, isGeneratingScript: true }))
-    try {
-      const res = await fetch('/api/ai/script', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ objectionType, leadId }),
-      })
-      if (res.ok) {
-        const data: ObjectionScriptResponse = await res.json()
-        setCallState((prev) => ({
-          ...prev,
-          activeObjectionCard: data,
-          isGeneratingScript: false,
-          checklist: { ...prev.checklist, objectionHandled: true },
-        }))
-      }
-    } catch (err) {
-      console.error('Failed to fetch script:', err)
-      setCallState((prev) => ({ ...prev, isGeneratingScript: false }))
-    }
-  }
-
-  const toggleChecklist = (key: keyof CallScreenState['checklist']) => {
-    setCallState((prev) => ({
-      ...prev,
-      checklist: { ...prev.checklist, [key]: !prev.checklist[key] },
-    }))
-  }
-
   const handleOutcomeSubmit = async (outcome: CallOutcomeType, notes: string) => {
-    if (!callState.callSessionId) return
     setIsSubmittingOutcome(true)
     try {
-      await fetch(`/api/calls/${callState.callSessionId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          outcome,
-          agentNotes: notes,
-          durationSeconds: callState.durationSeconds,
-          transcript: callState.transcript,
-        }),
-      })
+      await submitOutcome(outcome, notes)
       setShowOutcomeModal(false)
+
+      // Auto-generate post-call summary
+      if (callState.transcript) {
+        setIsSummaryLoading(true)
+        try {
+          const summary = await generateSummary()
+          if (summary) {
+            setPostCallSummary(summary)
+            // Brief delay to show summary before navigating
+            setTimeout(() => {
+              router.push(`/leads/${leadId}`)
+            }, 3000)
+            return
+          }
+        } catch {
+          // Summary generation failed, navigate anyway
+        } finally {
+          setIsSummaryLoading(false)
+        }
+      }
+
       router.push(`/leads/${leadId}`)
     } catch (err) {
       console.error('Failed to save outcome:', err)
@@ -348,11 +360,9 @@ export default function LiveCallScreen() {
     }
   }
 
-  const formatBudget = (budget: number | null) => {
-    if (!budget) return 'Not specified'
-    if (budget >= 10000000) return `₹${(budget / 10000000).toFixed(2)} Cr`
-    if (budget >= 100000) return `₹${(budget / 100000).toFixed(0)} L`
-    return `₹${budget.toLocaleString('en-IN')}`
+  const handleDismissObjection = () => {
+    setObjection(null)
+    setObjectionCard(null)
   }
 
   const checklistItems: { key: keyof CallScreenState['checklist']; label: string }[] = [
@@ -363,6 +373,85 @@ export default function LiveCallScreen() {
     { key: 'siteVisitAsked', label: 'Site Visit Asked' },
     { key: 'nextStepSet', label: 'Next Step Set' },
   ]
+
+  // === POST-CALL SUMMARY SCREEN ===
+  if (postCallSummary) {
+    return (
+      <div className="flex flex-col items-center justify-center h-[calc(100vh-4rem)] -m-6 bg-gray-50">
+        <div className="w-full max-w-xl bg-white rounded-2xl border border-gray-200 shadow-sm p-8">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="p-2 bg-green-100 rounded-full">
+              <Sparkles className="w-6 h-6 text-green-600" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-gray-900">Call Summary Generated</h2>
+              <p className="text-sm text-gray-500">AI analysis of your call with {lead?.name}</p>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <p className="text-xs font-medium text-gray-500 mb-1">Summary</p>
+              <p className="text-sm text-gray-800">{postCallSummary.summary}</p>
+            </div>
+            <div className="flex gap-4">
+              <div>
+                <p className="text-xs font-medium text-gray-500 mb-1">Buyer Sentiment</p>
+                <span className={`text-xs font-semibold px-2 py-1 rounded-full ${
+                  postCallSummary.buyerSentiment === 'HOT' ? 'bg-red-100 text-red-800' :
+                  postCallSummary.buyerSentiment === 'WARM' ? 'bg-amber-100 text-amber-800' :
+                  postCallSummary.buyerSentiment === 'COLD' ? 'bg-blue-100 text-blue-800' :
+                  'bg-gray-100 text-gray-800'
+                }`}>
+                  {postCallSummary.buyerSentiment}
+                </span>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-gray-500 mb-1">Next Action</p>
+                <p className="text-sm text-gray-800">{postCallSummary.nextAction}</p>
+              </div>
+            </div>
+            {postCallSummary.keyInsights.length > 0 && (
+              <div>
+                <p className="text-xs font-medium text-gray-500 mb-1">Key Insights</p>
+                <ul className="space-y-1">
+                  {postCallSummary.keyInsights.map((insight, i) => (
+                    <li key={i} className="text-sm text-gray-700 flex gap-2">
+                      <span className="text-indigo-600 shrink-0">•</span>
+                      {insight}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-6 pt-4 border-t border-gray-100 flex items-center justify-between">
+            <p className="text-xs text-gray-400">Redirecting to lead page...</p>
+            <button
+              onClick={() => router.push(`/leads/${leadId}`)}
+              className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors"
+            >
+              View Lead
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // === SUMMARY LOADING SCREEN ===
+  if (isSummaryLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center h-[calc(100vh-4rem)] -m-6 bg-gray-50">
+        <div className="text-center">
+          <Loader2 className="w-10 h-10 text-indigo-600 animate-spin mx-auto mb-4" />
+          <h2 className="text-lg font-semibold text-gray-900 mb-1">Generating Call Summary</h2>
+          <p className="text-sm text-gray-500">Analyzing your conversation with {lead?.name}...</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] -m-6">
@@ -399,9 +488,9 @@ export default function LiveCallScreen() {
             </div>
           )}
 
-          {!callState.isCallActive && !callState.callSessionId && (
+          {!callState.isCallActive && !callState.callSessionId && !callEnded && (
             <button
-              onClick={startCall}
+              onClick={handleStartCall}
               className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
             >
               <Phone className="w-4 h-4" />
@@ -412,17 +501,24 @@ export default function LiveCallScreen() {
           {callState.isCallActive && (
             <>
               <button
-                onClick={toggleMic}
-                className={`p-2 rounded-lg transition-colors ${
-                  callState.isMicActive
-                    ? 'bg-indigo-100 text-indigo-600'
-                    : 'bg-gray-100 text-gray-500'
+                onClick={handleToggleMic}
+                className={`p-2 rounded-lg transition-colors relative ${
+                  isListening
+                    ? 'bg-red-100 text-red-600'
+                    : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
                 }`}
+                title={isListening ? 'Stop mic' : 'Start mic'}
               >
-                {callState.isMicActive ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
+                {isListening ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
+                {isListening && (
+                  <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" />
+                  </span>
+                )}
               </button>
               <button
-                onClick={endCall}
+                onClick={handleEndCall}
                 className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
               >
                 <PhoneOff className="w-4 h-4" />
@@ -432,6 +528,14 @@ export default function LiveCallScreen() {
           )}
         </div>
       </div>
+
+      {/* STT Error Banner */}
+      {sttError && callState.isCallActive && (
+        <div className="mx-6 mt-2 rounded-lg bg-amber-50 border border-amber-200 px-4 py-2 text-sm text-amber-700 flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          {sttError} — Use manual input below.
+        </div>
+      )}
 
       {/* MAIN CONTENT - 3 Column Layout */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-0 overflow-hidden">
@@ -525,13 +629,7 @@ export default function LiveCallScreen() {
                   </span>
                 </div>
                 <button
-                  onClick={() =>
-                    setCallState((prev) => ({
-                      ...prev,
-                      detectedObjection: null,
-                      activeObjectionCard: null,
-                    }))
-                  }
+                  onClick={handleDismissObjection}
                   className="p-1 hover:bg-amber-100 rounded"
                 >
                   <X className="w-3.5 h-3.5 text-amber-600" />
@@ -546,11 +644,27 @@ export default function LiveCallScreen() {
                 <div className="space-y-3">
                   {callState.activeObjectionCard.scripts.map((script, i) => (
                     <div key={i} className="bg-white rounded-lg p-3 border border-amber-200">
-                      <p className="text-xs font-medium text-amber-700 mb-1">{script.angle}</p>
-                      <p className="text-sm text-gray-800">{script.script}</p>
-                      <p className="text-xs text-indigo-600 mt-1.5 italic">
-                        Follow-up: {script.followupQuestion}
-                      </p>
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <p className="text-xs font-medium text-amber-700 mb-1">{script.angle}</p>
+                          <p className="text-sm text-gray-800">{script.script}</p>
+                          <p className="text-xs text-indigo-600 mt-1.5 italic">
+                            Follow-up: {script.followupQuestion}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => playTTS(script.script, lead?.language || 'hi-IN')}
+                          disabled={isTTSPlaying}
+                          className="ml-2 p-1.5 text-indigo-500 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg transition-colors shrink-0"
+                          title="Play aloud"
+                        >
+                          {isTTSPlaying ? (
+                            <VolumeX className="w-4 h-4" />
+                          ) : (
+                            <Volume2 className="w-4 h-4" />
+                          )}
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -563,6 +677,15 @@ export default function LiveCallScreen() {
             <div className="flex items-center gap-2 mb-3">
               <FileText className="w-4 h-4 text-gray-500" />
               <h3 className="text-sm font-semibold text-gray-700">Live Transcript</h3>
+              {isListening && (
+                <span className="flex items-center gap-1.5 text-xs text-red-600 font-medium">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500" />
+                  </span>
+                  Listening...
+                </span>
+              )}
             </div>
             <div className="bg-white rounded-xl border border-gray-200 p-4 min-h-[200px] max-h-full overflow-y-auto">
               {callState.transcript ? (
@@ -577,23 +700,30 @@ export default function LiveCallScreen() {
               ) : (
                 <p className="text-sm text-gray-400 text-center py-8">
                   {callState.isCallActive
-                    ? 'Transcript will appear here. Type below to simulate.'
+                    ? isListening
+                      ? 'Listening for speech...'
+                      : 'Click the mic button to start transcription, or type below.'
                     : 'Start a call to begin transcription.'}
                 </p>
               )}
             </div>
           </div>
 
-          {/* MVP: Transcript Input */}
+          {/* Transcript Input (manual fallback + always available) */}
           {callState.isCallActive && (
             <div className="p-4 border-t border-gray-200 bg-white">
+              {!isListening && (
+                <p className="text-xs text-gray-400 mb-2">
+                  {sttError ? 'Mic unavailable — ' : ''}Type to add transcript manually
+                </p>
+              )}
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={transcriptInput}
                   onChange={(e) => setTranscriptInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleTranscriptSubmit()}
-                  placeholder="Type transcript text (MVP simulation)..."
+                  placeholder={isListening ? 'Or type here to add notes...' : 'Type transcript text...'}
                   className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                 />
                 <button
@@ -666,13 +796,41 @@ export default function LiveCallScreen() {
             {brief?.suggestedOpener ? (
               <div className="space-y-3">
                 <div className="bg-indigo-50 rounded-lg p-3 border border-indigo-200">
-                  <p className="text-xs font-medium text-indigo-600 mb-1">Opening Script</p>
-                  <p className="text-sm text-gray-800">{brief.suggestedOpener}</p>
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <p className="text-xs font-medium text-indigo-600 mb-1">Opening Script</p>
+                      <p className="text-sm text-gray-800">{brief.suggestedOpener}</p>
+                    </div>
+                    <button
+                      onClick={() => playTTS(brief.suggestedOpener, lead?.language || 'hi-IN')}
+                      disabled={isTTSPlaying}
+                      className="ml-2 p-1.5 text-indigo-500 hover:text-indigo-700 hover:bg-indigo-100 rounded-lg transition-colors shrink-0"
+                      title="Play aloud"
+                    >
+                      {isTTSPlaying ? (
+                        <VolumeX className="w-4 h-4" />
+                      ) : (
+                        <Volume2 className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
                 {callState.activeObjectionCard?.scripts.map((script, i) => (
                   <div key={i} className="bg-gray-50 rounded-lg p-3 border border-gray-200">
-                    <p className="text-xs font-medium text-gray-500 mb-1">{script.angle}</p>
-                    <p className="text-sm text-gray-800">{script.script}</p>
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <p className="text-xs font-medium text-gray-500 mb-1">{script.angle}</p>
+                        <p className="text-sm text-gray-800">{script.script}</p>
+                      </div>
+                      <button
+                        onClick={() => playTTS(script.script, lead?.language || 'hi-IN')}
+                        disabled={isTTSPlaying}
+                        className="ml-2 p-1.5 text-indigo-500 hover:text-indigo-700 hover:bg-gray-100 rounded-lg transition-colors shrink-0"
+                        title="Play aloud"
+                      >
+                        <Volume2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -682,6 +840,22 @@ export default function LiveCallScreen() {
               </p>
             )}
           </div>
+
+          {/* TTS Playing indicator */}
+          {isTTSPlaying && (
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 flex items-center justify-between">
+              <span className="text-sm text-indigo-700 flex items-center gap-2">
+                <Volume2 className="w-4 h-4" />
+                Playing audio...
+              </span>
+              <button
+                onClick={stopTTS}
+                className="text-xs text-indigo-600 hover:text-indigo-800 font-medium"
+              >
+                Stop
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -689,21 +863,17 @@ export default function LiveCallScreen() {
       <div className="flex items-center justify-between px-6 py-3 bg-white border-t border-gray-200">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => {
-              toggleChecklist('siteVisitAsked')
-            }}
+            onClick={() => toggleChecklist('siteVisitAsked')}
             className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition-colors"
           >
             <Calendar className="w-4 h-4" />
             Schedule Visit
           </button>
           <button
-            onClick={() => {
-              toggleChecklist('nextStepSet')
-            }}
+            onClick={() => toggleChecklist('nextStepSet')}
             className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors"
           >
-            <PhoneCallback className="w-4 h-4" />
+            <PhoneForwarded className="w-4 h-4" />
             Callback
           </button>
         </div>

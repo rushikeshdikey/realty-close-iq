@@ -7,16 +7,16 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "db:generate": "pnpm dlx prisma generate",
-    "db:migrate": "pnpm dlx prisma migrate dev",
+    "db:generate": "pnpm dlx prisma@5.14.0 generate",
+    "db:migrate": "pnpm dlx prisma@5.14.0 migrate dev",
     "db:seed": "pnpm dlx tsx prisma/seed.ts",
-    "db:studio": "pnpm dlx prisma studio",
-    "db:reset": "pnpm dlx prisma migrate reset"
+    "db:studio": "pnpm dlx prisma@5.14.0 studio",
+    "db:reset": "pnpm dlx prisma@5.14.0 migrate reset"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.77.0",
     "@hello-pangea/dnd": "^18.0.1",
-    "@prisma/client": "^7.4.0",
+    "@prisma/client": "^5.14.0",
     "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -40,7 +40,7 @@
     "eslint": "^8",
     "eslint-config-next": "14.2.35",
     "postcss": "^8",
-    "prisma": "^7.4.0",
+    "prisma": "^5.14.0",
     "tailwindcss": "^3.4.1",
     "typescript": "^5"
   },
