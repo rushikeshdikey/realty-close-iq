@@ -101,6 +101,13 @@ export default function Sidebar({ role, userName }: SidebarProps) {
           <LogOut className="w-5 h-5 flex-shrink-0" />
           {!collapsed && <span>Logout</span>}
         </button>
+        {!collapsed && (
+          <p className="mt-3 text-[10px] text-gray-600 text-center leading-tight">
+            © 2026 Zilionix Labs Pvt. Ltd.
+            <br />
+            All Rights Reserved
+          </p>
+        )}
       </div>
     </aside>
   )

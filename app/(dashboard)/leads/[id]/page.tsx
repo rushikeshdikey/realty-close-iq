@@ -13,6 +13,7 @@ import {
   Building,
   IndianRupee,
   Globe,
+  Sparkles,
   Tag,
 } from 'lucide-react'
 
@@ -119,13 +120,22 @@ export default async function LeadDetailPage({
               <p className="text-sm text-gray-600 mt-2">{lead.notes}</p>
             )}
           </div>
-          <Link
-            href={`/call/${lead.id}`}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 transition-colors"
-          >
-            <Phone className="w-4 h-4" />
-            Start Call
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link
+              href={`/call/${lead.id}/ai-demo`}
+              className="inline-flex items-center gap-2 rounded-lg bg-purple-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-purple-700 transition-colors"
+            >
+              <Sparkles className="w-4 h-4" />
+              AI Demo Call
+            </Link>
+            <Link
+              href={`/call/${lead.id}`}
+              className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 transition-colors"
+            >
+              <Phone className="w-4 h-4" />
+              Start Call
+            </Link>
+          </div>
         </div>
       </div>
 

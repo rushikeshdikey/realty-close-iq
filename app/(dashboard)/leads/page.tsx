@@ -158,11 +158,11 @@ export default async function LeadsPage({
             </thead>
             <tbody className="divide-y divide-gray-100">
               {leads.map((lead) => (
-                <tr key={lead.id} className="hover:bg-gray-50 transition-colors">
+                <tr key={lead.id} className="hover:bg-gray-50 transition-colors cursor-pointer relative">
                   <td className="px-6 py-4">
                     <Link
                       href={`/leads/${lead.id}`}
-                      className="font-medium text-gray-900 hover:text-indigo-600 transition-colors"
+                      className="font-medium text-gray-900 hover:text-indigo-600 transition-colors after:absolute after:inset-0"
                     >
                       {lead.name}
                     </Link>

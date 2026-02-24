@@ -6,7 +6,7 @@ function getApiKey(): string {
   return key
 }
 
-export async function textToSpeech(text: string, language: string) {
+export async function textToSpeech(text: string, language: string, speaker: string = 'priya') {
   const response = await fetch(`${SARVAM_BASE_URL}/text-to-speech`, {
     method: 'POST',
     headers: {
@@ -17,7 +17,7 @@ export async function textToSpeech(text: string, language: string) {
       inputs: [text],
       target_language_code: language,
       model: 'bulbul:v3',
-      speaker: 'anushka',
+      speaker,
       pace: 1.0,
       enable_preprocessing: true,
     }),

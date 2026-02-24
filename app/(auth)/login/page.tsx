@@ -98,6 +98,11 @@ export default function LoginPage() {
           <p className="text-xs text-gray-600">Admin: admin@skyline.com / admin123</p>
           <p className="text-xs text-gray-600">Agent: rahul@skyline.com / agent123</p>
         </div>
+        <p className="mt-6 text-center text-xs text-gray-400">
+          Powered by Zilionix Labs Private Limited
+          <br />
+          All Rights Reserved © 2026
+        </p>
       </div>
     </div>
   )
