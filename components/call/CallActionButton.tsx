@@ -32,7 +32,7 @@ export function CallActionButton({
       setError('')
 
       // Initiate call
-      const callResponse = await fetch(`/api/v1/telephony/initiate?leadId=${encodeURIComponent(leadId)}`, {
+      const callResponse = await fetch(`/api/telephony/initiate?leadId=${encodeURIComponent(leadId)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ leadId }),

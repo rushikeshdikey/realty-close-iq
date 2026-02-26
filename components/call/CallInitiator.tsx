@@ -34,7 +34,7 @@ export function CallInitiator({
       setError('')
 
       // Initiate call via telephony API
-      const callResponse = await fetch(`/api/v1/telephony/initiate?leadId=${encodeURIComponent(leadId)}`, {
+      const callResponse = await fetch(`/api/telephony/initiate?leadId=${encodeURIComponent(leadId)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ leadId }),
@@ -64,7 +64,14 @@ export function CallInitiator({
   const endCall = useCallback(async () => {
     try {
       if (sessionId) {
-        await fetch(`/api/v1/calls/${sessionId}`, {
+        // Hang up the call via Telnyx
+        await fetch('/api/telephony/hangup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId }),
+        })
+        // Update call session metadata
+        await fetch(`/api/calls/${sessionId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ outcome: 'CONNECTED' }),

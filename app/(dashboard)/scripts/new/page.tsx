@@ -85,7 +85,7 @@ export default function NewScriptPage() {
       if (form.trigger.trim()) body.trigger = form.trigger.trim()
       if (form.projectId && !form.isGlobal) body.projectId = form.projectId
 
-      const res = await fetch('/api/v1/scripts', {
+      const res = await fetch('/api/scripts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),

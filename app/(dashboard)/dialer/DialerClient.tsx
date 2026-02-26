@@ -14,7 +14,7 @@ export function DialerClient() {
     const matchedLead = searchData.leads?.[0]
 
     // Initiate call via telephony API
-    const res = await fetch('/api/v1/telephony/initiate', {
+    const res = await fetch('/api/telephony/initiate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
