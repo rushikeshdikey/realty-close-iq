@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import {
   Phone,
   PhoneOff,
@@ -13,7 +13,6 @@ import {
   Bot,
   Play,
   Pause,
-  Square,
   ArrowLeft,
   MapPin,
   MessageSquare,
@@ -42,7 +41,6 @@ interface LeadInfo {
 
 export default function AiDemoCallPage() {
   const params = useParams()
-  const router = useRouter()
   const leadId = params.leadId as string
 
   const [lead, setLead] = useState<LeadInfo | null>(null)
@@ -463,7 +461,7 @@ export default function AiDemoCallPage() {
                 Objections Detected
               </h3>
               <div className="space-y-2">
-                {[...new Set(state.detectedObjections)].map((obj, idx) => (
+                {Array.from(new Set(state.detectedObjections)).map((obj, idx) => (
                   <div
                     key={idx}
                     className="flex items-center gap-2 rounded-lg bg-amber-100 px-3 py-2"

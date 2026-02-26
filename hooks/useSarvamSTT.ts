@@ -68,7 +68,7 @@ function createWavHeader(dataLength: number, sampleRate: number): ArrayBuffer {
   return header
 }
 
-function arrayBufferToBase64(buffer: ArrayBuffer): string {
+function arrayBufferToBase64(buffer: ArrayBufferLike): string {
   const bytes = new Uint8Array(buffer)
   let binary = ''
   for (let i = 0; i < bytes.length; i++) {

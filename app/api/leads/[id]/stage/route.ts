@@ -15,8 +15,9 @@ const VALID_STATUSES = [
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params
   const session = await auth()
   if (!session?.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -25,7 +26,7 @@ export async function PATCH(
   const user = session.user as any
 
   const existing = await prisma.lead.findUnique({
-    where: { id: params.id },
+    where: { id },
     select: { builderId: true },
   })
 
@@ -45,7 +46,7 @@ export async function PATCH(
     }
 
     const lead = await prisma.lead.update({
-      where: { id: params.id },
+      where: { id },
       data: { status },
       include: {
         project: { select: { id: true, name: true } },

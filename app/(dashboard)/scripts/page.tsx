@@ -13,6 +13,9 @@ import {
   PhoneForwarded,
   Search,
 } from 'lucide-react'
+import { Card, CardContent } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 
 function getScriptTypeBadge(type: string): { color: string; icon: React.ElementType } {
   const badges: Record<string, { color: string; icon: React.ElementType }> = {
@@ -69,30 +72,30 @@ export default async function ScriptsPage() {
             {Object.keys(groupedScripts).length} categories
           </p>
         </div>
-        <Link
-          href="/scripts/new"
-          className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          Add Script
-        </Link>
-      </div>
-
-      {scripts.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
-          <FileText className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-gray-900 mb-1">No scripts yet</h3>
-          <p className="text-sm text-gray-500 mb-4">
-            Create scripts to help agents handle calls effectively.
-          </p>
-          <Link
-            href="/scripts/new"
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors"
-          >
+        <Button asChild>
+          <Link href="/scripts/new" className="gap-2">
             <Plus className="w-4 h-4" />
             Add Script
           </Link>
-        </div>
+        </Button>
+      </div>
+
+      {scripts.length === 0 ? (
+        <Card className="p-12 text-center">
+          <CardContent className="p-0">
+            <FileText className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+            <h3 className="text-lg font-medium text-gray-900 mb-1">No scripts yet</h3>
+            <p className="text-sm text-gray-500 mb-4">
+              Create scripts to help agents handle calls effectively.
+            </p>
+            <Button asChild>
+              <Link href="/scripts/new" className="gap-2">
+                <Plus className="w-4 h-4" />
+                Add Script
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
       ) : (
         <div className="space-y-8">
           {Object.entries(groupedScripts).map(([type, typeScripts]) => {
@@ -102,12 +105,10 @@ export default async function ScriptsPage() {
             return (
               <div key={type}>
                 <div className="flex items-center gap-2 mb-4">
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full ${badge.color}`}
-                  >
-                    <BadgeIcon className="w-3.5 h-3.5" />
+                  <Badge variant="secondary" className={badge.color}>
+                    <BadgeIcon className="w-3.5 h-3.5 mr-1.5" />
                     {type}
-                  </span>
+                  </Badge>
                   <span className="text-xs text-gray-400">
                     {typeScripts.length} script{typeScripts.length !== 1 ? 's' : ''}
                   </span>
@@ -115,64 +116,61 @@ export default async function ScriptsPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {typeScripts.map((script) => (
-                    <div
+                    <Card
                       key={script.id}
-                      className="bg-white rounded-xl border border-gray-200 p-5 hover:shadow-md hover:border-indigo-200 transition-all"
+                      className="hover:shadow-md hover:border-indigo-200 transition-all"
                     >
-                      <div className="flex items-start justify-between mb-2">
-                        <h3 className="text-sm font-semibold text-gray-900 line-clamp-1">
-                          {script.title}
-                        </h3>
-                        <span
-                          className={`text-xs font-medium px-2 py-0.5 rounded-full shrink-0 ml-2 ${badge.color}`}
-                        >
-                          {type}
-                        </span>
-                      </div>
+                      <CardContent className="p-5">
+                        <div className="flex items-start justify-between mb-2">
+                          <h3 className="text-sm font-semibold text-gray-900 line-clamp-1">
+                            {script.title}
+                          </h3>
+                          <Badge variant="secondary" className={`shrink-0 ml-2 ${badge.color}`}>
+                            {type}
+                          </Badge>
+                        </div>
 
-                      {script.trigger && (
-                        <div className="mb-3">
-                          <p className="text-xs text-gray-500 mb-1">Trigger Keywords</p>
-                          <div className="flex flex-wrap gap-1">
-                            {script.trigger.split(',').map((kw, i) => (
+                        {script.trigger && (
+                          <div className="mb-3">
+                            <p className="text-xs text-gray-500 mb-1">Trigger Keywords</p>
+                            <div className="flex flex-wrap gap-1">
+                              {script.trigger.split(',').map((kw, i) => (
+                                <Badge key={i} variant="outline" className="gap-1 text-xs font-normal">
+                                  <Hash className="w-2.5 h-2.5" />
+                                  {kw.trim()}
+                                </Badge>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between pt-3 border-t border-gray-100">
+                          <span className="text-xs text-gray-500">
+                            {script.project?.name || 'Global'}
+                          </span>
+                          <span className="text-xs text-gray-500">
+                            Used {script.useCount} time{script.useCount !== 1 ? 's' : ''}
+                          </span>
+                        </div>
+
+                        {script.rating !== null && (
+                          <div className="mt-2 flex items-center gap-1">
+                            {Array.from({ length: 5 }).map((_, i) => (
                               <span
                                 key={i}
-                                className="inline-flex items-center gap-1 text-xs bg-gray-100 text-gray-600 rounded px-1.5 py-0.5"
+                                className={`text-xs ${
+                                  i < Math.round(script.rating || 0)
+                                    ? 'text-yellow-400'
+                                    : 'text-gray-200'
+                                }`}
                               >
-                                <Hash className="w-2.5 h-2.5" />
-                                {kw.trim()}
+                                ★
                               </span>
                             ))}
                           </div>
-                        </div>
-                      )}
-
-                      <div className="flex items-center justify-between pt-3 border-t border-gray-100">
-                        <span className="text-xs text-gray-500">
-                          {script.project?.name || 'Global'}
-                        </span>
-                        <span className="text-xs text-gray-500">
-                          Used {script.useCount} time{script.useCount !== 1 ? 's' : ''}
-                        </span>
-                      </div>
-
-                      {script.rating !== null && (
-                        <div className="mt-2 flex items-center gap-1">
-                          {Array.from({ length: 5 }).map((_, i) => (
-                            <span
-                              key={i}
-                              className={`text-xs ${
-                                i < Math.round(script.rating || 0)
-                                  ? 'text-yellow-400'
-                                  : 'text-gray-200'
-                              }`}
-                            >
-                              ★
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                        )}
+                      </CardContent>
+                    </Card>
                   ))}
                 </div>
               </div>

@@ -13,6 +13,7 @@ model Builder {
   gstin     String?
   logo      String?
   agents    Agent[]
+  didNumbers DIDNumber[]
   projects  Project[]
   leads     Lead[]
   createdAt DateTime  @default(now())
@@ -29,6 +30,7 @@ model Agent {
   role         Role          @default(AGENT)
   builderId    String
   builder      Builder       @relation(fields: [builderId], references: [id])
+  didNumbers   DIDNumber[]   @relation("AgentDIDs")
   leads        Lead[]
   callSessions CallSession[]
   createdAt    DateTime      @default(now())
@@ -133,7 +135,27 @@ model CallSession {
   nextAction       String?
   recordingUrl     String?
   followUpCreated  Boolean     @default(false)
+  telephonyCallId  String?
+  callStatus       String?     @default("initiated")
+  callerNumber     String?
+  calleeNumber     String?
+  callDirection    String?     @default("outbound")
+  ringDurationSeconds Int?
+  hangupCause      String?
+  hangupSource     String?
   createdAt        DateTime    @default(now())
+}
+
+model DIDNumber {
+  id              String   @id @default(cuid())
+  phoneNumber     String   @unique
+  provider        String   @default("telnyx")
+  builderId       String
+  builder         Builder  @relation(fields: [builderId], references: [id])
+  assignedAgentId String?
+  assignedAgent   Agent?   @relation("AgentDIDs", fields: [assignedAgentId], references: [id])
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
 }
 
 enum CallOutcome {

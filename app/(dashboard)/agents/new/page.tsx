@@ -4,6 +4,11 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Card, CardContent } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
 
 export default function NewAgentPage() {
   const router = useRouter()
@@ -101,24 +106,18 @@ export default function NewAgentPage() {
     }
   }
 
-  const inputClasses =
-    'w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition-colors'
-
-  const labelClasses = 'block text-sm font-medium text-gray-700 mb-1.5'
-
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <Link
-        href="/agents"
-        className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 transition-colors"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Back to Agents
-      </Link>
+      <Button variant="ghost" size="sm" asChild>
+        <Link href="/agents">
+          <ArrowLeft className="w-4 h-4" />
+          Back to Agents
+        </Link>
+      </Button>
 
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Add New Agent</h1>
-        <p className="text-sm text-gray-500 mt-1">
+        <h1 className="text-2xl font-bold text-foreground">Add New Agent</h1>
+        <p className="text-sm text-muted-foreground mt-1">
           Create a new agent account for your team.
         </p>
       </div>
@@ -129,139 +128,136 @@ export default function NewAgentPage() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-gray-200 p-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* Name */}
-          <div>
-            <label htmlFor="name" className={labelClasses}>
-              Name <span className="text-red-500">*</span>
-            </label>
-            <input
-              id="name"
-              name="name"
-              type="text"
-              value={form.name}
-              onChange={handleChange}
-              placeholder="Full name"
-              className={inputClasses}
-            />
-            {errors.name && (
-              <p className="text-xs text-red-600 mt-1">{errors.name}</p>
-            )}
-          </div>
+      <Card>
+        <CardContent className="p-6">
+          <form onSubmit={handleSubmit}>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {/* Name */}
+              <div>
+                <Label htmlFor="name">
+                  Name <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="name"
+                  name="name"
+                  type="text"
+                  value={form.name}
+                  onChange={handleChange}
+                  placeholder="Full name"
+                />
+                {errors.name && (
+                  <p className="text-xs text-red-600 mt-1">{errors.name}</p>
+                )}
+              </div>
 
-          {/* Email */}
-          <div>
-            <label htmlFor="email" className={labelClasses}>
-              Email <span className="text-red-500">*</span>
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              value={form.email}
-              onChange={handleChange}
-              placeholder="agent@company.com"
-              className={inputClasses}
-            />
-            {errors.email && (
-              <p className="text-xs text-red-600 mt-1">{errors.email}</p>
-            )}
-          </div>
+              {/* Email */}
+              <div>
+                <Label htmlFor="email">
+                  Email <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  value={form.email}
+                  onChange={handleChange}
+                  placeholder="agent@company.com"
+                />
+                {errors.email && (
+                  <p className="text-xs text-red-600 mt-1">{errors.email}</p>
+                )}
+              </div>
 
-          {/* Phone */}
-          <div>
-            <label htmlFor="phone" className={labelClasses}>
-              Phone <span className="text-red-500">*</span>
-            </label>
-            <input
-              id="phone"
-              name="phone"
-              type="tel"
-              value={form.phone}
-              onChange={handleChange}
-              placeholder="10-digit number"
-              className={inputClasses}
-            />
-            {errors.phone && (
-              <p className="text-xs text-red-600 mt-1">{errors.phone}</p>
-            )}
-          </div>
+              {/* Phone */}
+              <div>
+                <Label htmlFor="phone">
+                  Phone <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="phone"
+                  name="phone"
+                  type="tel"
+                  value={form.phone}
+                  onChange={handleChange}
+                  placeholder="10-digit number"
+                />
+                {errors.phone && (
+                  <p className="text-xs text-red-600 mt-1">{errors.phone}</p>
+                )}
+              </div>
 
-          {/* Password */}
-          <div>
-            <label htmlFor="password" className={labelClasses}>
-              Password <span className="text-red-500">*</span>
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              value={form.password}
-              onChange={handleChange}
-              placeholder="Min 6 characters"
-              className={inputClasses}
-            />
-            {errors.password && (
-              <p className="text-xs text-red-600 mt-1">{errors.password}</p>
-            )}
-          </div>
+              {/* Password */}
+              <div>
+                <Label htmlFor="password">
+                  Password <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="password"
+                  name="password"
+                  type="password"
+                  value={form.password}
+                  onChange={handleChange}
+                  placeholder="Min 6 characters"
+                />
+                {errors.password && (
+                  <p className="text-xs text-red-600 mt-1">{errors.password}</p>
+                )}
+              </div>
 
-          {/* Role */}
-          <div>
-            <label htmlFor="role" className={labelClasses}>
-              Role
-            </label>
-            <select
-              id="role"
-              name="role"
-              value={form.role}
-              onChange={handleChange}
-              className={inputClasses}
-            >
-              <option value="AGENT">Agent</option>
-              <option value="BUILDER_ADMIN">Admin</option>
-            </select>
-          </div>
+              {/* Role */}
+              <div>
+                <Label htmlFor="role">Role</Label>
+                <select
+                  id="role"
+                  name="role"
+                  value={form.role}
+                  onChange={handleChange}
+                  className={cn(
+                    "h-8 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm transition-colors",
+                    "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 outline-none",
+                    "text-foreground w-full"
+                  )}
+                >
+                  <option value="AGENT">Agent</option>
+                  <option value="BUILDER_ADMIN">Admin</option>
+                </select>
+              </div>
 
-          {/* Language */}
-          <div>
-            <label htmlFor="language" className={labelClasses}>
-              Language
-            </label>
-            <select
-              id="language"
-              name="language"
-              value={form.language}
-              onChange={handleChange}
-              className={inputClasses}
-            >
-              {languages.map((l) => (
-                <option key={l.value} value={l.value}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+              {/* Language */}
+              <div>
+                <Label htmlFor="language">Language</Label>
+                <select
+                  id="language"
+                  name="language"
+                  value={form.language}
+                  onChange={handleChange}
+                  className={cn(
+                    "h-8 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm transition-colors",
+                    "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 outline-none",
+                    "text-foreground w-full"
+                  )}
+                >
+                  {languages.map((l) => (
+                    <option key={l.value} value={l.value}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
 
-        <div className="flex items-center justify-end gap-3 mt-6 pt-5 border-t border-gray-100">
-          <Link
-            href="/agents"
-            className="rounded-lg px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors"
-          >
-            Cancel
-          </Link>
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-            {loading ? 'Creating...' : 'Create Agent'}
-          </button>
-        </div>
-      </form>
+            <div className="flex items-center justify-end gap-3 mt-6 pt-5 border-t">
+              <Button variant="ghost" asChild>
+                <Link href="/agents">Cancel</Link>
+              </Button>
+              <Button type="submit" disabled={loading}>
+                {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                {loading ? 'Creating...' : 'Create Agent'}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   )
 }

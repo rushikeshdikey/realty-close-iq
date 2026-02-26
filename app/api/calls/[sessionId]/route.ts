@@ -4,9 +4,10 @@ import { NextResponse } from 'next/server'
 
 export async function GET(
   request: Request,
-  { params }: { params: { sessionId: string } }
+  { params }: { params: Promise<{ sessionId: string }> }
 ) {
   try {
+    const { sessionId } = await params
     const session = await auth()
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -16,7 +17,7 @@ export async function GET(
 
     const callSession = await prisma.callSession.findFirst({
       where: {
-        id: params.sessionId,
+        id: sessionId,
         ...(user.role !== 'BUILDER_ADMIN' ? { agentId: user.id } : {}),
       },
       include: {
@@ -51,9 +52,10 @@ export async function GET(
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { sessionId: string } }
+  { params }: { params: Promise<{ sessionId: string }> }
 ) {
   try {
+    const { sessionId } = await params
     const session = await auth()
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -66,7 +68,7 @@ export async function PATCH(
     // Verify the session belongs to this agent
     const existingSession = await prisma.callSession.findFirst({
       where: {
-        id: params.sessionId,
+        id: sessionId,
         agentId: user.id,
       },
     })
@@ -76,7 +78,7 @@ export async function PATCH(
     }
 
     const updatedSession = await prisma.callSession.update({
-      where: { id: params.sessionId },
+      where: { id: sessionId },
       data: {
         ...(durationSeconds !== undefined && { durationSeconds }),
         ...(outcome && { outcome }),

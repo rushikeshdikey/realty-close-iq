@@ -12,21 +12,42 @@ import {
   IndianRupee,
 } from 'lucide-react'
 import { formatCurrency } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 
-function getUnitStatusColor(status: string): string {
-  const colors: Record<string, string> = {
-    AVAILABLE: 'bg-green-100 text-green-800',
-    HOLD: 'bg-yellow-100 text-yellow-800',
-    BOOKED: 'bg-blue-100 text-blue-800',
+function getUnitStatusVariant(status: string): 'default' | 'secondary' | 'destructive' | 'outline' {
+  const variants: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
+    AVAILABLE: 'default',
+    HOLD: 'secondary',
+    BOOKED: 'outline',
   }
-  return colors[status] || 'bg-gray-100 text-gray-800'
+  return variants[status] || 'secondary'
+}
+
+function getUnitStatusClassName(status: string): string {
+  const colors: Record<string, string> = {
+    AVAILABLE: 'bg-green-100 text-green-800 hover:bg-green-100',
+    HOLD: 'bg-yellow-100 text-yellow-800 hover:bg-yellow-100',
+    BOOKED: 'bg-blue-100 text-blue-800 hover:bg-blue-100',
+  }
+  return colors[status] || ''
 }
 
 export default async function ProjectDetailPage({
   params,
 }: {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }) {
+  const { id } = await params
   const session = await auth()
   if (!session?.user) redirect('/login')
 
@@ -34,7 +55,7 @@ export default async function ProjectDetailPage({
 
   const project = await prisma.project.findFirst({
     where: {
-      id: params.id,
+      id,
       builderId: user.builderId,
     },
     include: {
@@ -60,31 +81,30 @@ export default async function ProjectDetailPage({
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <Link
-          href="/projects"
-          className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-4"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Projects
-        </Link>
+        <Button variant="ghost" size="sm" asChild className="mb-4 -ml-3">
+          <Link href="/projects">
+            <ArrowLeft className="w-4 h-4" />
+            Back to Projects
+          </Link>
+        </Button>
         <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
-              <div className="p-2 bg-indigo-50 rounded-lg">
-                <Building2 className="w-6 h-6 text-indigo-600" />
+            <h1 className="text-2xl font-bold text-foreground flex items-center gap-3">
+              <div className="p-2 bg-primary/5 rounded-lg">
+                <Building2 className="w-6 h-6 text-primary" />
               </div>
               {project.name}
             </h1>
             <div className="flex items-center gap-4 mt-2">
-              <span className="flex items-center gap-1 text-sm text-gray-500">
+              <span className="flex items-center gap-1 text-sm text-muted-foreground">
                 <MapPin className="w-4 h-4" />
                 {project.location}
               </span>
               {project.rera && (
-                <span className="flex items-center gap-1 text-xs text-green-700 bg-green-50 rounded-full px-2.5 py-1">
-                  <ShieldCheck className="w-3 h-3" />
+                <Badge variant="secondary" className="bg-green-50 text-green-700 hover:bg-green-50">
+                  <ShieldCheck className="w-3 h-3 mr-1" />
                   RERA: {project.rera}
-                </span>
+                </Badge>
               )}
             </div>
           </div>
@@ -93,123 +113,122 @@ export default async function ProjectDetailPage({
 
       {/* Stats Row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-gray-200 p-4">
-          <div className="flex items-center gap-2 mb-1">
-            <Layers className="w-4 h-4 text-gray-400" />
-            <span className="text-sm text-gray-500">Total Units</span>
-          </div>
-          <p className="text-2xl font-bold text-gray-900">{unitStats.total}</p>
-        </div>
-        <div className="bg-white rounded-xl border border-gray-200 p-4">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2 h-2 rounded-full bg-green-500" />
-            <span className="text-sm text-gray-500">Available</span>
-          </div>
-          <p className="text-2xl font-bold text-green-600">{unitStats.available}</p>
-        </div>
-        <div className="bg-white rounded-xl border border-gray-200 p-4">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2 h-2 rounded-full bg-yellow-500" />
-            <span className="text-sm text-gray-500">On Hold</span>
-          </div>
-          <p className="text-2xl font-bold text-yellow-600">{unitStats.hold}</p>
-        </div>
-        <div className="bg-white rounded-xl border border-gray-200 p-4">
-          <div className="flex items-center gap-2 mb-1">
-            <Users className="w-4 h-4 text-gray-400" />
-            <span className="text-sm text-gray-500">Assigned Leads</span>
-          </div>
-          <p className="text-2xl font-bold text-indigo-600">{project._count.leads}</p>
-        </div>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <Layers className="w-4 h-4 text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">Total Units</span>
+            </div>
+            <p className="text-2xl font-bold text-foreground">{unitStats.total}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="w-2 h-2 rounded-full bg-green-500" />
+              <span className="text-sm text-muted-foreground">Available</span>
+            </div>
+            <p className="text-2xl font-bold text-green-600">{unitStats.available}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="w-2 h-2 rounded-full bg-yellow-500" />
+              <span className="text-sm text-muted-foreground">On Hold</span>
+            </div>
+            <p className="text-2xl font-bold text-yellow-600">{unitStats.hold}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <Users className="w-4 h-4 text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">Assigned Leads</span>
+            </div>
+            <p className="text-2xl font-bold text-primary">{project._count.leads}</p>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Description */}
       {project.description && (
-        <div className="bg-white rounded-xl border border-gray-200 p-5">
-          <h2 className="text-sm font-semibold text-gray-900 mb-2">Description</h2>
-          <p className="text-sm text-gray-600 leading-relaxed">{project.description}</p>
-        </div>
+        <Card>
+          <CardContent className="p-5">
+            <h2 className="text-sm font-semibold text-foreground mb-2">Description</h2>
+            <p className="text-sm text-muted-foreground leading-relaxed">{project.description}</p>
+          </CardContent>
+        </Card>
       )}
 
       {/* Amenities */}
       {project.amenities.length > 0 && (
-        <div className="bg-white rounded-xl border border-gray-200 p-5">
-          <h2 className="text-sm font-semibold text-gray-900 mb-3">Amenities</h2>
-          <div className="flex flex-wrap gap-2">
-            {project.amenities.map((amenity, i) => (
-              <span
-                key={i}
-                className="px-3 py-1 text-xs font-medium text-indigo-700 bg-indigo-50 rounded-full"
-              >
-                {amenity}
-              </span>
-            ))}
-          </div>
-        </div>
+        <Card>
+          <CardContent className="p-5">
+            <h2 className="text-sm font-semibold text-foreground mb-3">Amenities</h2>
+            <div className="flex flex-wrap gap-2">
+              {project.amenities.map((amenity, i) => (
+                <Badge key={i} variant="secondary" className="bg-primary/5 text-primary hover:bg-primary/10">
+                  {amenity}
+                </Badge>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* Units Table */}
-      <div className="bg-white rounded-xl border border-gray-200">
-        <div className="px-6 py-4 border-b border-gray-200">
-          <h2 className="text-lg font-semibold text-gray-900">
+      <Card>
+        <CardHeader className="px-6 py-4 border-b">
+          <h2 className="text-lg font-semibold text-foreground">
             Units ({project.units.length})
           </h2>
-        </div>
-        {project.units.length === 0 ? (
-          <div className="px-6 py-8 text-center text-sm text-gray-500">
-            No units added to this project yet.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-gray-100 text-left">
-                  <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Config
-                  </th>
-                  <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Floor
-                  </th>
-                  <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Area (sq ft)
-                  </th>
-                  <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Price Range
-                  </th>
-                  <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Status
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {project.units.map((unit) => (
-                  <tr key={unit.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-3.5 text-sm font-medium text-gray-900">
-                      {unit.config}
-                    </td>
-                    <td className="px-6 py-3.5 text-sm text-gray-600">
-                      {unit.floor !== null ? `Floor ${unit.floor}` : '-'}
-                    </td>
-                    <td className="px-6 py-3.5 text-sm text-gray-600">
-                      {unit.areaSqft.toLocaleString('en-IN')}
-                    </td>
-                    <td className="px-6 py-3.5 text-sm text-gray-600">
-                      {formatCurrency(unit.priceMin)} - {formatCurrency(unit.priceMax)}
-                    </td>
-                    <td className="px-6 py-3.5">
-                      <span
-                        className={`text-xs font-medium px-2.5 py-1 rounded-full ${getUnitStatusColor(unit.status)}`}
-                      >
-                        {unit.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          {project.units.length === 0 ? (
+            <div className="px-6 py-8 text-center text-sm text-muted-foreground">
+              No units added to this project yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Config</TableHead>
+                    <TableHead>Floor</TableHead>
+                    <TableHead>Area (sq ft)</TableHead>
+                    <TableHead>Price Range</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {project.units.map((unit) => (
+                    <TableRow key={unit.id}>
+                      <TableCell className="font-medium">
+                        {unit.config}
+                      </TableCell>
+                      <TableCell>
+                        {unit.floor !== null ? `Floor ${unit.floor}` : '-'}
+                      </TableCell>
+                      <TableCell>
+                        {unit.areaSqft.toLocaleString('en-IN')}
+                      </TableCell>
+                      <TableCell>
+                        {formatCurrency(unit.priceMin)} - {formatCurrency(unit.priceMax)}
+                      </TableCell>
+                      <TableCell>
+                        <Badge className={getUnitStatusClassName(unit.status)}>
+                          {unit.status}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }
