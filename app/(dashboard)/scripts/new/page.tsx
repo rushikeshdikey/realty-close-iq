@@ -4,6 +4,12 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Card, CardContent } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
 
 interface ProjectOption {
   id: string
@@ -79,7 +85,7 @@ export default function NewScriptPage() {
       if (form.trigger.trim()) body.trigger = form.trigger.trim()
       if (form.projectId && !form.isGlobal) body.projectId = form.projectId
 
-      const res = await fetch('/api/scripts', {
+      const res = await fetch('/api/v1/scripts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -113,186 +119,178 @@ export default function NewScriptPage() {
     }
   }
 
-  const inputClasses =
-    'w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition-colors'
-
-  const labelClasses = 'block text-sm font-medium text-gray-700 mb-1.5'
-
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <Link
-        href="/scripts"
-        className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 transition-colors"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Back to Scripts
-      </Link>
+      <Button variant="ghost" size="sm" asChild>
+        <Link href="/scripts">
+          <ArrowLeft className="w-4 h-4" />
+          Back to Scripts
+        </Link>
+      </Button>
 
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Add New Script</h1>
-        <p className="text-sm text-gray-500 mt-1">
+        <h1 className="text-2xl font-bold text-foreground">Add New Script</h1>
+        <p className="text-sm text-muted-foreground mt-1">
           Create a script to help agents handle calls effectively.
         </p>
       </div>
 
       {errors.form && (
-        <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+        <div className="rounded-lg bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
           {errors.form}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-gray-200 p-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* Title */}
-          <div>
-            <label htmlFor="title" className={labelClasses}>
-              Title <span className="text-red-500">*</span>
-            </label>
-            <input
-              id="title"
-              name="title"
-              type="text"
-              value={form.title}
-              onChange={handleChange}
-              placeholder="e.g. Price Objection Handler"
-              className={inputClasses}
-            />
-            {errors.title && (
-              <p className="text-xs text-red-600 mt-1">{errors.title}</p>
-            )}
-          </div>
+      <Card>
+        <CardContent className="p-6">
+          <form onSubmit={handleSubmit}>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {/* Title */}
+              <div>
+                <Label htmlFor="title">
+                  Title <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="title"
+                  name="title"
+                  type="text"
+                  value={form.title}
+                  onChange={handleChange}
+                  placeholder="e.g. Price Objection Handler"
+                />
+                {errors.title && (
+                  <p className="text-xs text-destructive mt-1">{errors.title}</p>
+                )}
+              </div>
 
-          {/* Type */}
-          <div>
-            <label htmlFor="type" className={labelClasses}>
-              Script Type <span className="text-red-500">*</span>
-            </label>
-            <select
-              id="type"
-              name="type"
-              value={form.type}
-              onChange={handleChange}
-              className={inputClasses}
-            >
-              {scriptTypes.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </div>
+              {/* Type */}
+              <div>
+                <Label htmlFor="type">
+                  Script Type <span className="text-destructive">*</span>
+                </Label>
+                <select
+                  id="type"
+                  name="type"
+                  value={form.type}
+                  onChange={handleChange}
+                  className={cn("h-8 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm transition-colors focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 outline-none text-foreground")}
+                >
+                  {scriptTypes.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          {/* Trigger Keywords */}
-          <div className="md:col-span-2">
-            <label htmlFor="trigger" className={labelClasses}>
-              Trigger Keywords
-            </label>
-            <input
-              id="trigger"
-              name="trigger"
-              type="text"
-              value={form.trigger}
-              onChange={handleChange}
-              placeholder="Comma-separated keywords, e.g. price, mehenga, costly"
-              className={inputClasses}
-            />
-            <p className="text-xs text-gray-400 mt-1">
-              Keywords that trigger this script during a call
-            </p>
-          </div>
+              {/* Trigger Keywords */}
+              <div className="md:col-span-2">
+                <Label htmlFor="trigger">
+                  Trigger Keywords
+                </Label>
+                <Input
+                  id="trigger"
+                  name="trigger"
+                  type="text"
+                  value={form.trigger}
+                  onChange={handleChange}
+                  placeholder="Comma-separated keywords, e.g. price, mehenga, costly"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Keywords that trigger this script during a call
+                </p>
+              </div>
 
-          {/* Content Hindi */}
-          <div className="md:col-span-2">
-            <label htmlFor="contentHi" className={labelClasses}>
-              Content (Hindi) <span className="text-red-500">*</span>
-            </label>
-            <textarea
-              id="contentHi"
-              name="contentHi"
-              rows={4}
-              value={form.contentHi}
-              onChange={handleChange}
-              placeholder="Hindi script content..."
-              className={inputClasses}
-            />
-            {errors.contentHi && (
-              <p className="text-xs text-red-600 mt-1">{errors.contentHi}</p>
-            )}
-          </div>
+              {/* Content Hindi */}
+              <div className="md:col-span-2">
+                <Label htmlFor="contentHi">
+                  Content (Hindi) <span className="text-destructive">*</span>
+                </Label>
+                <Textarea
+                  id="contentHi"
+                  name="contentHi"
+                  rows={4}
+                  value={form.contentHi}
+                  onChange={handleChange}
+                  placeholder="Hindi script content..."
+                />
+                {errors.contentHi && (
+                  <p className="text-xs text-destructive mt-1">{errors.contentHi}</p>
+                )}
+              </div>
 
-          {/* Content English */}
-          <div className="md:col-span-2">
-            <label htmlFor="contentEn" className={labelClasses}>
-              Content (English)
-            </label>
-            <textarea
-              id="contentEn"
-              name="contentEn"
-              rows={4}
-              value={form.contentEn}
-              onChange={handleChange}
-              placeholder="English script content..."
-              className={inputClasses}
-            />
-          </div>
+              {/* Content English */}
+              <div className="md:col-span-2">
+                <Label htmlFor="contentEn">
+                  Content (English)
+                </Label>
+                <Textarea
+                  id="contentEn"
+                  name="contentEn"
+                  rows={4}
+                  value={form.contentEn}
+                  onChange={handleChange}
+                  placeholder="English script content..."
+                />
+              </div>
 
-          {/* Global Toggle */}
-          <div className="md:col-span-2">
-            <label className="flex items-center gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                name="isGlobal"
-                checked={form.isGlobal}
-                onChange={handleChange}
-                className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
-              />
-              <span className="text-sm font-medium text-gray-700">
-                Global script (available across all projects)
-              </span>
-            </label>
-          </div>
+              {/* Global Toggle */}
+              <div className="md:col-span-2">
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="isGlobal"
+                    checked={form.isGlobal}
+                    onChange={handleChange}
+                    className="w-4 h-4 text-primary border-input rounded focus:ring-ring"
+                  />
+                  <span className="text-sm font-medium text-foreground">
+                    Global script (available across all projects)
+                  </span>
+                </label>
+              </div>
 
-          {/* Project (when not global) */}
-          {!form.isGlobal && (
-            <div className="md:col-span-2">
-              <label htmlFor="projectId" className={labelClasses}>
-                Project
-              </label>
-              <select
-                id="projectId"
-                name="projectId"
-                value={form.projectId}
-                onChange={handleChange}
-                className={inputClasses}
-              >
-                <option value="">Select project</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+              {/* Project (when not global) */}
+              {!form.isGlobal && (
+                <div className="md:col-span-2">
+                  <Label htmlFor="projectId">
+                    Project
+                  </Label>
+                  <select
+                    id="projectId"
+                    name="projectId"
+                    value={form.projectId}
+                    onChange={handleChange}
+                    className={cn("h-8 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm transition-colors focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 outline-none text-foreground")}
+                  >
+                    <option value="">Select project</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
-        <div className="flex items-center justify-end gap-3 mt-6 pt-5 border-t border-gray-100">
-          <Link
-            href="/scripts"
-            className="rounded-lg px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors"
-          >
-            Cancel
-          </Link>
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-            {loading ? 'Creating...' : 'Create Script'}
-          </button>
-        </div>
-      </form>
+            <div className="flex items-center justify-end gap-3 mt-6 pt-5 border-t">
+              <Button variant="ghost" asChild>
+                <Link href="/scripts">
+                  Cancel
+                </Link>
+              </Button>
+              <Button
+                type="submit"
+                disabled={loading}
+              >
+                {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                {loading ? 'Creating...' : 'Create Script'}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   )
 }

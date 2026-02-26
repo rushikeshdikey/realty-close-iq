@@ -4,6 +4,18 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Loader2 } from 'lucide-react'
+import { Card, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from '@/components/ui/select'
 
 interface SelectOption {
   id: string
@@ -106,9 +118,20 @@ export default function NewLeadPage() {
   }
 
   function handleChange(
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) {
     const { name, value } = e.target
+    setForm((prev) => ({ ...prev, [name]: value }))
+    if (errors[name]) {
+      setErrors((prev) => {
+        const next = { ...prev }
+        delete next[name]
+        return next
+      })
+    }
+  }
+
+  function handleSelectChange(name: string, value: string) {
     setForm((prev) => ({ ...prev, [name]: value }))
     if (errors[name]) {
       setErrors((prev) => {
@@ -139,241 +162,216 @@ export default function NewLeadPage() {
     { value: 'kn-IN', label: 'Kannada' },
   ]
 
-  const inputClasses =
-    'w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition-colors'
-
-  const labelClasses = 'block text-sm font-medium text-gray-700 mb-1.5'
-
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <Link
-        href="/leads"
-        className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 transition-colors"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Back to Leads
-      </Link>
+      <Button variant="ghost" asChild>
+        <Link href="/leads" className="gap-1.5">
+          <ArrowLeft className="w-4 h-4" />
+          Back to Leads
+        </Link>
+      </Button>
 
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Add New Lead</h1>
-        <p className="text-sm text-gray-500 mt-1">
+        <p className="text-sm text-muted-foreground mt-1">
           Enter the lead details below to add them to your pipeline.
         </p>
       </div>
 
       {errors.form && (
-        <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+        <div className="rounded-lg bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
           {errors.form}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-gray-200 p-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* Name */}
-          <div>
-            <label htmlFor="name" className={labelClasses}>
-              Name <span className="text-red-500">*</span>
-            </label>
-            <input
-              id="name"
-              name="name"
-              type="text"
-              value={form.name}
-              onChange={handleChange}
-              placeholder="Full name"
-              className={inputClasses}
-            />
-            {errors.name && (
-              <p className="text-xs text-red-600 mt-1">{errors.name}</p>
-            )}
-          </div>
+      <Card>
+        <CardContent className="pt-6">
+          <form onSubmit={handleSubmit}>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {/* Name */}
+              <div className="space-y-2">
+                <Label htmlFor="name">
+                  Name <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="name"
+                  name="name"
+                  type="text"
+                  value={form.name}
+                  onChange={handleChange}
+                  placeholder="Full name"
+                />
+                {errors.name && (
+                  <p className="text-xs text-destructive">{errors.name}</p>
+                )}
+              </div>
 
-          {/* Phone */}
-          <div>
-            <label htmlFor="phone" className={labelClasses}>
-              Phone <span className="text-red-500">*</span>
-            </label>
-            <input
-              id="phone"
-              name="phone"
-              type="tel"
-              value={form.phone}
-              onChange={handleChange}
-              placeholder="10-digit number"
-              className={inputClasses}
-            />
-            {errors.phone && (
-              <p className="text-xs text-red-600 mt-1">{errors.phone}</p>
-            )}
-          </div>
+              {/* Phone */}
+              <div className="space-y-2">
+                <Label htmlFor="phone">
+                  Phone <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="phone"
+                  name="phone"
+                  type="tel"
+                  value={form.phone}
+                  onChange={handleChange}
+                  placeholder="10-digit number"
+                />
+                {errors.phone && (
+                  <p className="text-xs text-destructive">{errors.phone}</p>
+                )}
+              </div>
 
-          {/* Email */}
-          <div>
-            <label htmlFor="email" className={labelClasses}>
-              Email
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              value={form.email}
-              onChange={handleChange}
-              placeholder="email@example.com"
-              className={inputClasses}
-            />
-            {errors.email && (
-              <p className="text-xs text-red-600 mt-1">{errors.email}</p>
-            )}
-          </div>
+              {/* Email */}
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  value={form.email}
+                  onChange={handleChange}
+                  placeholder="email@example.com"
+                />
+                {errors.email && (
+                  <p className="text-xs text-destructive">{errors.email}</p>
+                )}
+              </div>
 
-          {/* Source */}
-          <div>
-            <label htmlFor="source" className={labelClasses}>
-              Source
-            </label>
-            <select
-              id="source"
-              name="source"
-              value={form.source}
-              onChange={handleChange}
-              className={inputClasses}
-            >
-              {sources.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </div>
+              {/* Source */}
+              <div className="space-y-2">
+                <Label htmlFor="source">Source</Label>
+                <Select
+                  value={form.source}
+                  onValueChange={(val) => handleSelectChange('source', val)}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select source" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {sources.map((s) => (
+                      <SelectItem key={s.value} value={s.value}>
+                        {s.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-          {/* Budget */}
-          <div>
-            <label htmlFor="budget" className={labelClasses}>
-              Budget
-            </label>
-            <input
-              id="budget"
-              name="budget"
-              type="number"
-              value={form.budget}
-              onChange={handleChange}
-              placeholder="e.g. 5000000"
-              className={inputClasses}
-            />
-          </div>
+              {/* Budget */}
+              <div className="space-y-2">
+                <Label htmlFor="budget">Budget</Label>
+                <Input
+                  id="budget"
+                  name="budget"
+                  type="number"
+                  value={form.budget}
+                  onChange={handleChange}
+                  placeholder="e.g. 5000000"
+                />
+              </div>
 
-          {/* Config Preference */}
-          <div>
-            <label htmlFor="configPref" className={labelClasses}>
-              Config Preference
-            </label>
-            <input
-              id="configPref"
-              name="configPref"
-              type="text"
-              value={form.configPref}
-              onChange={handleChange}
-              placeholder="e.g. 2BHK, 3BHK"
-              className={inputClasses}
-            />
-          </div>
+              {/* Config Preference */}
+              <div className="space-y-2">
+                <Label htmlFor="configPref">Config Preference</Label>
+                <Input
+                  id="configPref"
+                  name="configPref"
+                  type="text"
+                  value={form.configPref}
+                  onChange={handleChange}
+                  placeholder="e.g. 2BHK, 3BHK"
+                />
+              </div>
 
-          {/* Language */}
-          <div>
-            <label htmlFor="language" className={labelClasses}>
-              Language
-            </label>
-            <select
-              id="language"
-              name="language"
-              value={form.language}
-              onChange={handleChange}
-              className={inputClasses}
-            >
-              {languages.map((l) => (
-                <option key={l.value} value={l.value}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
-          </div>
+              {/* Language */}
+              <div className="space-y-2">
+                <Label htmlFor="language">Language</Label>
+                <Select
+                  value={form.language}
+                  onValueChange={(val) => handleSelectChange('language', val)}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select language" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {languages.map((l) => (
+                      <SelectItem key={l.value} value={l.value}>
+                        {l.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-          {/* Project */}
-          <div>
-            <label htmlFor="projectId" className={labelClasses}>
-              Project
-            </label>
-            <select
-              id="projectId"
-              name="projectId"
-              value={form.projectId}
-              onChange={handleChange}
-              className={inputClasses}
-            >
-              <option value="">Select project</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
+              {/* Project */}
+              <div className="space-y-2">
+                <Label htmlFor="projectId">Project</Label>
+                <Select
+                  value={form.projectId || undefined}
+                  onValueChange={(val) => handleSelectChange('projectId', val)}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select project" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {projects.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-          {/* Agent */}
-          <div className="md:col-span-2">
-            <label htmlFor="agentId" className={labelClasses}>
-              Assign Agent
-            </label>
-            <select
-              id="agentId"
-              name="agentId"
-              value={form.agentId}
-              onChange={handleChange}
-              className={inputClasses}
-            >
-              <option value="">Select agent</option>
-              {agents.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          </div>
+              {/* Agent */}
+              <div className="md:col-span-2 space-y-2">
+                <Label htmlFor="agentId">Assign Agent</Label>
+                <Select
+                  value={form.agentId || undefined}
+                  onValueChange={(val) => handleSelectChange('agentId', val)}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select agent" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {agents.map((a) => (
+                      <SelectItem key={a.id} value={a.id}>
+                        {a.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-          {/* Notes */}
-          <div className="md:col-span-2">
-            <label htmlFor="notes" className={labelClasses}>
-              Notes
-            </label>
-            <textarea
-              id="notes"
-              name="notes"
-              rows={3}
-              value={form.notes}
-              onChange={handleChange}
-              placeholder="Any additional notes about this lead..."
-              className={inputClasses}
-            />
-          </div>
-        </div>
+              {/* Notes */}
+              <div className="md:col-span-2 space-y-2">
+                <Label htmlFor="notes">Notes</Label>
+                <Textarea
+                  id="notes"
+                  name="notes"
+                  rows={3}
+                  value={form.notes}
+                  onChange={handleChange}
+                  placeholder="Any additional notes about this lead..."
+                />
+              </div>
+            </div>
 
-        <div className="flex items-center justify-end gap-3 mt-6 pt-5 border-t border-gray-100">
-          <Link
-            href="/leads"
-            className="rounded-lg px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors"
-          >
-            Cancel
-          </Link>
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-            {loading ? 'Creating...' : 'Create Lead'}
-          </button>
-        </div>
-      </form>
+            <div className="flex items-center justify-end gap-3 mt-6 pt-5 border-t">
+              <Button variant="ghost" asChild>
+                <Link href="/leads">Cancel</Link>
+              </Button>
+              <Button type="submit" disabled={loading}>
+                {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                {loading ? 'Creating...' : 'Create Lead'}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   )
 }

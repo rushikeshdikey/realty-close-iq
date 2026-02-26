@@ -4,7 +4,7 @@ from sqlalchemy import String, Integer, Boolean, DateTime, ForeignKey, func, ARR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
-from app.models.enums import CallOutcome
+from app.models.enums import CallOutcome, CALL_OUTCOME_ENUM
 
 
 class CallSession(Base):
@@ -19,7 +19,7 @@ class CallSession(Base):
     languageDetected: Mapped[str | None] = mapped_column(String, nullable=True)
     objectionsHit: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
     scriptsUsed: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
-    outcome: Mapped[CallOutcome] = mapped_column(default=CallOutcome.CONNECTED)
+    outcome: Mapped[CallOutcome] = mapped_column(CALL_OUTCOME_ENUM, default=CallOutcome.CONNECTED)
     agentNotes: Mapped[str | None] = mapped_column(String, nullable=True)
     nextAction: Mapped[str | None] = mapped_column(String, nullable=True)
     recordingUrl: Mapped[str | None] = mapped_column(String, nullable=True)

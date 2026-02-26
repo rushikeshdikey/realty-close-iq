@@ -111,7 +111,7 @@ export function useAiDemoCall() {
     setState((s) => ({ ...s, status: 'generating', currentSpeaker: speaker }))
 
     try {
-      const res = await fetch('/api/calls/ai-demo/turn', {
+      const res = await fetch('/api/v1/calls/ai-demo/turn', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -190,7 +190,7 @@ export function useAiDemoCall() {
       setState({ ...initialState, status: 'initializing' })
 
       try {
-        const res = await fetch('/api/calls/ai-demo', {
+        const res = await fetch('/api/v1/calls/ai-demo', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ leadId }),
@@ -278,7 +278,7 @@ export function useAiDemoCall() {
             ),
             transcript,
             outcome,
-            objectionsHit: [...new Set(state.detectedObjections)],
+            objectionsHit: Array.from(new Set(state.detectedObjections)),
             agentNotes: 'AI Demo Call',
           }),
         })

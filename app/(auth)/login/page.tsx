@@ -4,6 +4,10 @@ import { useState } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { Building2, Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -33,77 +37,70 @@ export default function LoginPage() {
 
   return (
     <div className="w-full max-w-md mx-auto px-4">
-      <div className="bg-white rounded-2xl shadow-lg p-8">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 bg-indigo-600 rounded-xl mb-4">
-            <Building2 className="w-7 h-7 text-white" />
+      <Card className="shadow-lg">
+        <CardHeader className="text-center space-y-4">
+          <div className="inline-flex items-center justify-center w-14 h-14 bg-primary rounded-xl mx-auto">
+            <Building2 className="w-7 h-7 text-primary-foreground" />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">CloseIQ</h1>
-          <p className="text-sm text-gray-500 mt-1">AI Sales Co-Pilot for Real Estate</p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm"
-              placeholder="agent@builder.com"
-            />
+            <h1 className="text-2xl font-bold text-foreground">CloseIQ</h1>
+            <p className="text-sm text-muted-foreground mt-1">AI Sales Co-Pilot for Real Estate</p>
           </div>
+        </CardHeader>
 
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm"
-              placeholder="••••••••"
-            />
-          </div>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                placeholder="agent@builder.com"
+              />
+            </div>
 
-          {error && (
-            <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>
-          )}
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                placeholder="••••••••"
+              />
+            </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-2.5 bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                Signing in...
-              </>
-            ) : (
-              'Sign In'
+            {error && (
+              <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">{error}</p>
             )}
-          </button>
-        </form>
 
-        <div className="mt-6 p-3 bg-gray-50 rounded-lg">
-          <p className="text-xs text-gray-500 font-medium mb-1">Demo Credentials:</p>
-          <p className="text-xs text-gray-600">Admin: admin@skyline.com / admin123</p>
-          <p className="text-xs text-gray-600">Agent: rahul@skyline.com / agent123</p>
-        </div>
-        <p className="mt-6 text-center text-xs text-gray-400">
-          Powered by Zilionix Labs Private Limited
-          <br />
-          All Rights Reserved © 2026
-        </p>
-      </div>
+            <Button
+              type="submit"
+              disabled={loading}
+              className="w-full"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Signing in...
+                </>
+              ) : (
+                'Sign In'
+              )}
+            </Button>
+          </form>
+
+          <p className="mt-6 text-center text-xs text-muted-foreground">
+            Powered by Zilionix Labs Private Limited
+            <br />
+            All Rights Reserved © 2026
+          </p>
+        </CardContent>
+      </Card>
     </div>
   )
 }

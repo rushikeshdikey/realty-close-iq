@@ -43,7 +43,7 @@ export async function POST(request: Request) {
 
     // Build project context
     const units = lead.project?.units || []
-    const configs = [...new Set(units.map((u) => u.config))]
+    const configs = Array.from(new Set(units.map((u) => u.config)))
     const prices = units.filter((u) => u.status === 'AVAILABLE')
     const minPrice = prices.length > 0 ? Math.min(...prices.map((u) => u.priceMin)) : 0
     const maxPrice = prices.length > 0 ? Math.max(...prices.map((u) => u.priceMax)) : 0

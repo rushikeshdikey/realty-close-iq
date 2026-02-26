@@ -9,6 +9,9 @@ import {
 } from 'lucide-react'
 import { formatCurrency, getLeadStatusColor } from '@/lib/utils'
 import Link from 'next/link'
+import { Card, CardContent, CardHeader, CardTitle, CardAction } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 
 export default async function DashboardPage() {
   const session = await auth()
@@ -64,54 +67,60 @@ export default async function DashboardPage() {
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {stats.map((stat) => (
-          <div key={stat.label} className="bg-white rounded-xl border border-gray-200 p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-500">{stat.label}</p>
-                <p className="text-3xl font-bold text-gray-900 mt-1">{stat.value}</p>
+          <Card key={stat.label}>
+            <CardContent className="pt-1">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">{stat.label}</p>
+                  <p className="text-3xl font-bold text-foreground mt-1">{stat.value}</p>
+                </div>
+                <div className={`${stat.color} p-3 rounded-lg`}>
+                  <stat.icon className="w-5 h-5 text-white" />
+                </div>
               </div>
-              <div className={`${stat.color} p-3 rounded-lg`}>
-                <stat.icon className="w-5 h-5 text-white" />
-              </div>
-            </div>
-          </div>
+            </CardContent>
+          </Card>
         ))}
       </div>
 
       {/* Recent Leads */}
-      <div className="bg-white rounded-xl border border-gray-200">
-        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-gray-900">Recent Leads</h2>
-          <Link href="/leads" className="text-sm text-indigo-600 hover:text-indigo-700 font-medium">
-            View all
-          </Link>
-        </div>
-        <div className="divide-y divide-gray-100">
-          {recentLeads.map((lead) => (
-            <Link
-              key={lead.id}
-              href={`/leads/${lead.id}`}
-              className="flex items-center justify-between px-6 py-4 hover:bg-gray-50 transition-colors"
-            >
-              <div>
-                <p className="text-sm font-medium text-gray-900">{lead.name}</p>
-                <p className="text-xs text-gray-500">
-                  {lead.project?.name || 'No project'} · {lead.configPref || 'N/A'}
-                  {lead.budget ? ` · ${formatCurrency(lead.budget)}` : ''}
-                </p>
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle className="text-lg font-semibold">Recent Leads</CardTitle>
+          <CardAction>
+            <Button variant="link" asChild>
+              <Link href="/leads">View all</Link>
+            </Button>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="divide-y divide-border">
+            {recentLeads.map((lead) => (
+              <Link
+                key={lead.id}
+                href={`/leads/${lead.id}`}
+                className="flex items-center justify-between px-6 py-4 hover:bg-muted/50 transition-colors"
+              >
+                <div>
+                  <p className="text-sm font-medium text-foreground">{lead.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {lead.project?.name || 'No project'} · {lead.configPref || 'N/A'}
+                    {lead.budget ? ` · ${formatCurrency(lead.budget)}` : ''}
+                  </p>
+                </div>
+                <Badge variant="secondary" className={getLeadStatusColor(lead.status)}>
+                  {lead.status.replace('_', ' ')}
+                </Badge>
+              </Link>
+            ))}
+            {recentLeads.length === 0 && (
+              <div className="px-6 py-8 text-center text-sm text-muted-foreground">
+                No leads yet. Start by adding your first lead.
               </div>
-              <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${getLeadStatusColor(lead.status)}`}>
-                {lead.status.replace('_', ' ')}
-              </span>
-            </Link>
-          ))}
-          {recentLeads.length === 0 && (
-            <div className="px-6 py-8 text-center text-sm text-gray-500">
-              No leads yet. Start by adding your first lead.
-            </div>
-          )}
-        </div>
-      </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }

@@ -41,7 +41,7 @@ export function useCallSession(leadId: string) {
   }, [state.transcript, state.durationSeconds, state.callSessionId])
 
   const startCall = useCallback(async () => {
-    const res = await fetch('/api/calls', {
+    const res = await fetch('/api/v1/calls', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ leadId }),
@@ -83,7 +83,7 @@ export function useCallSession(leadId: string) {
     const id = sessionIdRef.current
     if (!id) return
 
-    await fetch(`/api/calls/${id}`, {
+    await fetch(`/api/v1/calls/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -91,7 +91,7 @@ export function useCallSession(leadId: string) {
         outcome,
         agentNotes: notes,
         transcript: transcriptRef.current,
-        objectionsHit: [...new Set(objectionsHistoryRef.current)],
+        objectionsHit: Array.from(new Set(objectionsHistoryRef.current)),
       }),
     })
   }, [])

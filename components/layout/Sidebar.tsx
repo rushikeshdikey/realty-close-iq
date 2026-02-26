@@ -6,17 +6,18 @@ import { cn } from '@/lib/utils'
 import {
   LayoutDashboard,
   Users,
-  Phone,
   Building2,
   FileText,
   UserCog,
   BarChart3,
+  Settings,
   LogOut,
   ChevronLeft,
   Menu,
 } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 import { useState } from 'react'
+import { Button } from '@/components/ui/button'
 
 interface SidebarProps {
   role: string
@@ -33,6 +34,7 @@ const agentLinks = [
 const adminLinks = [
   { href: '/agents', label: 'Agents', icon: UserCog },
   { href: '/analytics', label: 'Analytics', icon: BarChart3 },
+  { href: '/settings', label: 'Settings', icon: Settings },
 ]
 
 export default function Sidebar({ role, userName }: SidebarProps) {
@@ -53,15 +55,16 @@ export default function Sidebar({ role, userName }: SidebarProps) {
         {!collapsed && (
           <div>
             <h1 className="text-lg font-bold text-white">CloseIQ</h1>
-            <p className="text-xs text-gray-400">AI Sales Co-Pilot</p>
+            <p className="text-xs text-muted-foreground">AI Sales Co-Pilot</p>
           </div>
         )}
-        <button
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={() => setCollapsed(!collapsed)}
-          className="p-1 rounded hover:bg-gray-800"
         >
           {collapsed ? <Menu className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
-        </button>
+        </Button>
       </div>
 
       {/* Navigation */}
@@ -91,16 +94,17 @@ export default function Sidebar({ role, userName }: SidebarProps) {
         {!collapsed && (
           <div className="mb-3">
             <p className="text-sm font-medium">{userName}</p>
-            <p className="text-xs text-gray-400 capitalize">{role.toLowerCase().replace('_', ' ')}</p>
+            <p className="text-xs text-muted-foreground capitalize">{role.toLowerCase().replace('_', ' ')}</p>
           </div>
         )}
-        <button
+        <Button
+          variant="ghost"
+          className="w-full justify-start"
           onClick={() => signOut({ callbackUrl: '/login' })}
-          className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-gray-400 hover:bg-gray-800 hover:text-white transition-colors w-full"
         >
           <LogOut className="w-5 h-5 flex-shrink-0" />
           {!collapsed && <span>Logout</span>}
-        </button>
+        </Button>
         {!collapsed && (
           <p className="mt-3 text-[10px] text-gray-600 text-center leading-tight">
             © 2026 Zilionix Labs Pvt. Ltd.

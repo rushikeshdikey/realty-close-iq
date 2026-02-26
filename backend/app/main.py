@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.routers import auth, leads, projects, agents, calls, scripts, follow_ups, ai, ai_demo, sarvam, telephony
+from app.routers.settings import router as settings_router
 from app.websockets import call_events, audio_stream
 
 logging.basicConfig(level=logging.INFO)
@@ -38,6 +39,7 @@ app.include_router(ai.router, prefix="/api/v1/ai", tags=["ai"])
 app.include_router(ai_demo.router, prefix="/api/v1/ai-demo", tags=["ai-demo"])
 app.include_router(sarvam.router, prefix="/api/v1/sarvam", tags=["sarvam"])
 app.include_router(telephony.router, prefix="/api/v1/telephony", tags=["telephony"])
+app.include_router(settings_router, prefix="/api/v1/settings", tags=["settings"])
 
 # WebSocket routers
 app.include_router(call_events.router, tags=["websockets"])

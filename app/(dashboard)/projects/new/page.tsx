@@ -4,6 +4,12 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Loader2, X } from 'lucide-react'
+import { Card, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Badge } from '@/components/ui/badge'
 
 export default function NewProjectPage() {
   const router = useRouter()
@@ -97,20 +103,14 @@ export default function NewProjectPage() {
     }
   }
 
-  const inputClasses =
-    'w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition-colors'
-
-  const labelClasses = 'block text-sm font-medium text-gray-700 mb-1.5'
-
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <Link
-        href="/projects"
-        className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 transition-colors"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Back to Projects
-      </Link>
+      <Button variant="ghost" asChild>
+        <Link href="/projects" className="gap-1.5">
+          <ArrowLeft className="w-4 h-4" />
+          Back to Projects
+        </Link>
+      </Button>
 
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Add New Project</h1>
@@ -120,146 +120,132 @@ export default function NewProjectPage() {
       </div>
 
       {errors.form && (
-        <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+        <div className="rounded-lg bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
           {errors.form}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-gray-200 p-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* Name */}
-          <div>
-            <label htmlFor="name" className={labelClasses}>
-              Project Name <span className="text-red-500">*</span>
-            </label>
-            <input
-              id="name"
-              name="name"
-              type="text"
-              value={form.name}
-              onChange={handleChange}
-              placeholder="e.g. Skyline Heights"
-              className={inputClasses}
-            />
-            {errors.name && (
-              <p className="text-xs text-red-600 mt-1">{errors.name}</p>
-            )}
-          </div>
+      <Card>
+        <CardContent className="pt-6">
+          <form onSubmit={handleSubmit}>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {/* Name */}
+              <div className="space-y-2">
+                <Label htmlFor="name">
+                  Project Name <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="name"
+                  name="name"
+                  type="text"
+                  value={form.name}
+                  onChange={handleChange}
+                  placeholder="e.g. Skyline Heights"
+                />
+                {errors.name && (
+                  <p className="text-xs text-destructive">{errors.name}</p>
+                )}
+              </div>
 
-          {/* Location */}
-          <div>
-            <label htmlFor="location" className={labelClasses}>
-              Location <span className="text-red-500">*</span>
-            </label>
-            <input
-              id="location"
-              name="location"
-              type="text"
-              value={form.location}
-              onChange={handleChange}
-              placeholder="e.g. Baner, Pune"
-              className={inputClasses}
-            />
-            {errors.location && (
-              <p className="text-xs text-red-600 mt-1">{errors.location}</p>
-            )}
-          </div>
+              {/* Location */}
+              <div className="space-y-2">
+                <Label htmlFor="location">
+                  Location <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="location"
+                  name="location"
+                  type="text"
+                  value={form.location}
+                  onChange={handleChange}
+                  placeholder="e.g. Baner, Pune"
+                />
+                {errors.location && (
+                  <p className="text-xs text-destructive">{errors.location}</p>
+                )}
+              </div>
 
-          {/* RERA */}
-          <div>
-            <label htmlFor="rera" className={labelClasses}>
-              RERA Number
-            </label>
-            <input
-              id="rera"
-              name="rera"
-              type="text"
-              value={form.rera}
-              onChange={handleChange}
-              placeholder="e.g. P52100012345"
-              className={inputClasses}
-            />
-          </div>
+              {/* RERA */}
+              <div className="space-y-2">
+                <Label htmlFor="rera">RERA Number</Label>
+                <Input
+                  id="rera"
+                  name="rera"
+                  type="text"
+                  value={form.rera}
+                  onChange={handleChange}
+                  placeholder="e.g. P52100012345"
+                />
+              </div>
 
-          {/* Amenities */}
-          <div>
-            <label className={labelClasses}>Amenities</label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={amenityInput}
-                onChange={(e) => setAmenityInput(e.target.value)}
-                onKeyDown={handleAmenityKeyDown}
-                placeholder="Type & press Enter"
-                className={inputClasses}
-              />
-              <button
-                type="button"
-                onClick={addAmenity}
-                className="shrink-0 px-3 py-2.5 text-sm font-medium text-indigo-600 border border-indigo-200 rounded-lg hover:bg-indigo-50 transition-colors"
-              >
-                Add
-              </button>
-            </div>
-          </div>
-
-          {/* Amenities Tags */}
-          {amenities.length > 0 && (
-            <div className="md:col-span-2">
-              <div className="flex flex-wrap gap-2">
-                {amenities.map((amenity) => (
-                  <span
-                    key={amenity}
-                    className="inline-flex items-center gap-1 text-xs bg-indigo-50 text-indigo-700 rounded-full px-2.5 py-1"
+              {/* Amenities */}
+              <div className="space-y-2">
+                <Label>Amenities</Label>
+                <div className="flex gap-2">
+                  <Input
+                    type="text"
+                    value={amenityInput}
+                    onChange={(e) => setAmenityInput(e.target.value)}
+                    onKeyDown={handleAmenityKeyDown}
+                    placeholder="Type & press Enter"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={addAmenity}
+                    className="shrink-0"
                   >
-                    {amenity}
-                    <button
-                      type="button"
-                      onClick={() => removeAmenity(amenity)}
-                      className="hover:text-indigo-900"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
-                ))}
+                    Add
+                  </Button>
+                </div>
+              </div>
+
+              {/* Amenities Tags */}
+              {amenities.length > 0 && (
+                <div className="md:col-span-2">
+                  <div className="flex flex-wrap gap-2">
+                    {amenities.map((amenity) => (
+                      <Badge key={amenity} variant="outline" className="gap-1">
+                        {amenity}
+                        <button
+                          type="button"
+                          onClick={() => removeAmenity(amenity)}
+                          className="hover:text-foreground"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Description */}
+              <div className="md:col-span-2 space-y-2">
+                <Label htmlFor="description">Description</Label>
+                <Textarea
+                  id="description"
+                  name="description"
+                  rows={3}
+                  value={form.description}
+                  onChange={handleChange}
+                  placeholder="Brief description of the project..."
+                />
               </div>
             </div>
-          )}
 
-          {/* Description */}
-          <div className="md:col-span-2">
-            <label htmlFor="description" className={labelClasses}>
-              Description
-            </label>
-            <textarea
-              id="description"
-              name="description"
-              rows={3}
-              value={form.description}
-              onChange={handleChange}
-              placeholder="Brief description of the project..."
-              className={inputClasses}
-            />
-          </div>
-        </div>
-
-        <div className="flex items-center justify-end gap-3 mt-6 pt-5 border-t border-gray-100">
-          <Link
-            href="/projects"
-            className="rounded-lg px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors"
-          >
-            Cancel
-          </Link>
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-            {loading ? 'Creating...' : 'Create Project'}
-          </button>
-        </div>
-      </form>
+            <div className="flex items-center justify-end gap-3 mt-6 pt-5 border-t">
+              <Button variant="ghost" asChild>
+                <Link href="/projects">Cancel</Link>
+              </Button>
+              <Button type="submit" disabled={loading}>
+                {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                {loading ? 'Creating...' : 'Create Project'}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   )
 }

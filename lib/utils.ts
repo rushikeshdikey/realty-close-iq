@@ -1,34 +1,16 @@
-import { type ClassValue, clsx } from 'clsx'
-import { twMerge } from 'tailwind-merge'
+import { clsx, type ClassValue } from "clsx"
+import { twMerge } from "tailwind-merge"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
 export function formatCurrency(amount: number): string {
-  if (amount >= 10000000) {
-    return `₹${(amount / 10000000).toFixed(2)} Cr`
-  }
-  if (amount >= 100000) {
-    return `₹${(amount / 100000).toFixed(0)} L`
-  }
-  return `₹${amount.toLocaleString('en-IN')}`
-}
-
-export function formatPhone(phone: string): string {
-  if (phone.length === 10) {
-    return `+91 ${phone.slice(0, 5)} ${phone.slice(5)}`
-  }
-  return phone
-}
-
-export function getInitials(name: string): string {
-  return name
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2)
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(amount)
 }
 
 export function getLeadStatusColor(status: string): string {
@@ -40,9 +22,9 @@ export function getLeadStatusColor(status: string): string {
     SITE_VISIT: 'bg-purple-100 text-purple-800',
     NEGOTIATION: 'bg-indigo-100 text-indigo-800',
     BOOKED: 'bg-green-100 text-green-800',
-    LOST: 'bg-gray-100 text-gray-800',
+    LOST: 'bg-gray-100 text-gray-600',
   }
-  return colors[status] || 'bg-gray-100 text-gray-800'
+  return colors[status] || 'bg-gray-100 text-gray-600'
 }
 
 export function getLeadSourceLabel(source: string): string {
@@ -56,4 +38,22 @@ export function getLeadSourceLabel(source: string): string {
     OTHER: 'Other',
   }
   return labels[source] || source
+}
+
+export function formatPhone(phone: string): string {
+  if (!phone) return ''
+  const cleaned = phone.replace(/\D/g, '')
+  if (cleaned.length === 10) {
+    return `${cleaned.slice(0, 5)} ${cleaned.slice(5)}`
+  }
+  return phone
+}
+
+export function getInitials(name: string): string {
+  return name
+    .split(' ')
+    .map((n) => n[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2)
 }

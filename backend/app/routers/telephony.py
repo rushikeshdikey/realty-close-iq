@@ -23,7 +23,7 @@ from app.schemas.telephony import (
 )
 from app.services.telephony_service import (
     initiate_call, hangup_call, start_audio_streaming,
-    start_recording, generate_webrtc_token,
+    start_recording, generate_webrtc_token, verify_webhook_signature,
 )
 from app.websockets.call_events import call_event_manager
 
@@ -182,7 +182,13 @@ async def webrtc_token(
 @router.post("/webhook")
 async def telnyx_webhook(request: Request, db: AsyncSession = Depends(get_db)):
     """Handle Telnyx call event webhooks."""
-    body = await request.json()
+    # Verify webhook signature
+    request_body = await request.body()
+    if not verify_webhook_signature(request_body.decode(), request.headers):
+        logger.warning("Invalid webhook signature received")
+        # Don't reject — Telnyx requires 200 OK; log and ignore
+    
+    body = json.loads(request_body)
     event_data = body.get("data", {})
     event_type = event_data.get("event_type", "")
     payload = event_data.get("payload", {})

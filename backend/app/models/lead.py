@@ -4,7 +4,7 @@ from sqlalchemy import String, Float, DateTime, ForeignKey, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
-from app.models.enums import LeadSource, LeadStatus
+from app.models.enums import LeadSource, LeadStatus, LEAD_SOURCE_ENUM, LEAD_STATUS_ENUM
 
 
 class Lead(Base):
@@ -14,12 +14,12 @@ class Lead(Base):
     name: Mapped[str] = mapped_column(String, nullable=False)
     phone: Mapped[str] = mapped_column(String, nullable=False)
     email: Mapped[str | None] = mapped_column(String, nullable=True)
-    source: Mapped[LeadSource] = mapped_column(default=LeadSource.OTHER)
+    source: Mapped[LeadSource] = mapped_column(LEAD_SOURCE_ENUM, default=LeadSource.OTHER)
     budget: Mapped[float | None] = mapped_column(Float, nullable=True)
     configPref: Mapped[str | None] = mapped_column(String, nullable=True)
     language: Mapped[str] = mapped_column(String, default="hi-IN")
     notes: Mapped[str | None] = mapped_column(String, nullable=True)
-    status: Mapped[LeadStatus] = mapped_column(default=LeadStatus.NEW)
+    status: Mapped[LeadStatus] = mapped_column(LEAD_STATUS_ENUM, default=LeadStatus.NEW)
     builderId: Mapped[str] = mapped_column(String, ForeignKey("Builder.id"), nullable=False)
     projectId: Mapped[str | None] = mapped_column(String, ForeignKey("Project.id"), nullable=True)
     agentId: Mapped[str | None] = mapped_column(String, ForeignKey("Agent.id"), nullable=True)

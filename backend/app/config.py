@@ -1,5 +1,10 @@
 from pydantic_settings import BaseSettings
 from functools import lru_cache
+from pathlib import Path
+
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+ROOT_DIR = BACKEND_DIR.parent
 
 
 class Settings(BaseSettings):
@@ -21,6 +26,7 @@ class Settings(BaseSettings):
     # Telnyx Telephony
     TELNYX_API_KEY: str = ""
     TELNYX_PUBLIC_KEY: str = ""
+    TELNYX_CALL_CONTROL_APP_ID: str = ""
     TELNYX_CONNECTION_ID: str = ""
     TELNYX_SIP_OUTBOUND_PROFILE_ID: str = ""
 
@@ -28,7 +34,15 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:3000"
     BACKEND_URL: str = "http://localhost:8000"
 
-    model_config = {"env_file": ".env", "extra": "ignore"}
+    # Load env files by absolute path so settings are stable regardless of launch cwd.
+    model_config = {
+        "env_file": (
+            str(BACKEND_DIR / ".env"),
+            str(ROOT_DIR / ".env"),
+            str(ROOT_DIR / ".env.local"),
+        ),
+        "extra": "ignore",
+    }
 
 
 @lru_cache
