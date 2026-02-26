@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Upload, FileSpreadsheet, Loader2, CheckCircle2, AlertTriangle, X } from 'lucide-react'
+import { Upload, FileSpreadsheet, Loader2, CheckCircle2, AlertTriangle, X, Download } from 'lucide-react'
 
 interface LeadUploadModalProps {
   open: boolean
@@ -66,6 +66,24 @@ function mapColumns(headers: string[]): Record<number, keyof ParsedRow> {
     }
   })
   return mapping
+}
+
+function downloadSampleFile() {
+  const sampleData = [
+    ['Name', 'Phone', 'Email', 'Source', 'Budget', 'Config', 'Language', 'Notes'],
+    ['Rahul Sharma', '9876543210', 'rahul@example.com', 'MAGICBRICKS', '5000000', '2BHK', 'hi-IN', 'Interested in east-facing flat'],
+    ['Priya Patel', '9123456789', 'priya@example.com', 'HOUSING', '7500000', '3BHK', 'hi-IN', 'Looking for immediate possession'],
+    ['Amit Kumar', '8765432109', '', 'REFERRAL', '4000000', '1BHK', 'hi-IN', ''],
+  ]
+
+  const ws = XLSX.utils.aoa_to_sheet(sampleData)
+  ws['!cols'] = [
+    { wch: 18 }, { wch: 14 }, { wch: 24 }, { wch: 14 },
+    { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 35 },
+  ]
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, ws, 'Leads')
+  XLSX.writeFile(wb, 'leads_sample_template.xlsx')
 }
 
 export function LeadUploadModal({ open, onOpenChange }: LeadUploadModalProps) {
@@ -259,11 +277,22 @@ export function LeadUploadModal({ open, onOpenChange }: LeadUploadModalProps) {
                 />
               </div>
 
-              <div className="text-xs text-muted-foreground space-y-1">
-                <p className="font-medium">Required columns: Name, Phone</p>
-                <p>
-                  Optional: Email, Source, Budget, Config, Language, Notes
-                </p>
+              <div className="flex items-center justify-between gap-4">
+                <div className="text-xs text-muted-foreground space-y-1">
+                  <p className="font-medium">Required columns: Name, Phone</p>
+                  <p>
+                    Optional: Email, Source, Budget, Config, Language, Notes
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  onClick={downloadSampleFile}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Sample File
+                </Button>
               </div>
             </>
           )}
@@ -284,15 +313,15 @@ export function LeadUploadModal({ open, onOpenChange }: LeadUploadModalProps) {
               </div>
 
               <div className="border rounded-lg overflow-auto max-h-60">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="border-b bg-muted/50">
-                      <th className="text-left px-3 py-2 font-medium">#</th>
-                      <th className="text-left px-3 py-2 font-medium">Name</th>
-                      <th className="text-left px-3 py-2 font-medium">Phone</th>
-                      <th className="text-left px-3 py-2 font-medium">Email</th>
-                      <th className="text-left px-3 py-2 font-medium">Source</th>
-                      <th className="text-left px-3 py-2 font-medium">Budget</th>
+                <table className="w-full text-xs table-fixed">
+                  <thead className="sticky top-0 z-10">
+                    <tr className="border-b bg-muted/80">
+                      <th className="text-left px-3 py-2 font-medium w-[40px]">#</th>
+                      <th className="text-left px-3 py-2 font-medium w-[25%]">Name</th>
+                      <th className="text-left px-3 py-2 font-medium w-[20%]">Phone</th>
+                      <th className="text-left px-3 py-2 font-medium w-[25%]">Email</th>
+                      <th className="text-left px-3 py-2 font-medium w-[15%]">Source</th>
+                      <th className="text-right px-3 py-2 font-medium w-[15%]">Budget</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -302,17 +331,17 @@ export function LeadUploadModal({ open, onOpenChange }: LeadUploadModalProps) {
                       return (
                         <tr
                           key={i}
-                          className={hasError ? 'bg-red-50' : ''}
+                          className={hasError ? 'bg-red-50' : 'even:bg-muted/20'}
                         >
-                          <td className="px-3 py-2 text-muted-foreground">
+                          <td className="px-3 py-2 text-muted-foreground tabular-nums">
                             {i + 1}
                           </td>
-                          <td className="px-3 py-2">
+                          <td className="px-3 py-2 truncate">
                             {row.name || (
                               <span className="text-red-500">Missing</span>
                             )}
                           </td>
-                          <td className="px-3 py-2">
+                          <td className="px-3 py-2 font-mono tabular-nums">
                             {phoneClean.length === 10 ? (
                               row.phone
                             ) : (
@@ -321,13 +350,13 @@ export function LeadUploadModal({ open, onOpenChange }: LeadUploadModalProps) {
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-2 text-muted-foreground">
+                          <td className="px-3 py-2 text-muted-foreground truncate">
                             {row.email || '-'}
                           </td>
                           <td className="px-3 py-2 text-muted-foreground">
                             {row.source || 'OTHER'}
                           </td>
-                          <td className="px-3 py-2 text-muted-foreground">
+                          <td className="px-3 py-2 text-muted-foreground text-right tabular-nums">
                             {row.budget || '-'}
                           </td>
                         </tr>
