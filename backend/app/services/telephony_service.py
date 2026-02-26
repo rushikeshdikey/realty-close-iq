@@ -149,6 +149,22 @@ async def stop_recording(call_control_id: str) -> None:
         await client.calls.actions.stop_recording(call_control_id=call_control_id)
 
 
+async def play_audio(call_control_id: str, audio_base64: str, audio_type: str = "wav") -> None:
+    """Play base64-encoded audio into a live call."""
+    async with _get_telnyx_client() as client:
+        await client.calls.actions.start_playback(
+            call_control_id=call_control_id,
+            playback_content=audio_base64,
+            audio_type=audio_type,
+        )
+
+
+async def stop_playback(call_control_id: str) -> None:
+    """Stop audio playback on a call."""
+    async with _get_telnyx_client() as client:
+        await client.calls.actions.stop_playback(call_control_id=call_control_id)
+
+
 async def generate_webrtc_token(connection_id: str | None = None) -> dict:
     """Generate a WebRTC token for the agent's browser to connect."""
     conn_id = connection_id or settings.TELNYX_CONNECTION_ID

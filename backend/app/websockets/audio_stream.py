@@ -10,6 +10,7 @@ import websockets
 
 from app.config import get_settings
 from app.services.objection_detector import detect_objection
+from app.services.ai_call_controller import get_controller
 from app.websockets.call_events import call_event_manager
 
 router = APIRouter()
@@ -64,12 +65,19 @@ async def audio_stream_ws(websocket: WebSocket, session_id: str):
                         language = data.get("data", {}).get("language_code", "")
 
                         if transcript.strip():
-                            # Push transcript to agent UI
-                            await call_event_manager.send(session_id, {
-                                "type": "transcript",
-                                "text": transcript,
-                                "language": language,
-                            })
+                            # Pass transcript to AI controller (if active)
+                            controller = get_controller(session_id)
+                            if controller:
+                                # AI controller handles pushing to frontend
+                                await controller.on_transcript(transcript)
+                            else:
+                                # No AI controller — push directly to frontend
+                                await call_event_manager.send(session_id, {
+                                    "type": "transcript",
+                                    "text": transcript,
+                                    "speaker": "lead",
+                                    "language": language,
+                                })
 
                             # Detect objections
                             objection = detect_objection(transcript)

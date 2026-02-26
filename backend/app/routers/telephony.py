@@ -1,5 +1,6 @@
 """Telephony routes — call initiation, hangup, WebRTC token, webhooks"""
 
+import asyncio
 import base64
 import json
 import logging
@@ -17,6 +18,7 @@ from app.models.lead import Lead
 from app.models.call_session import CallSession
 from app.models.did_number import DIDNumber
 from app.models.enums import Role, LeadStatus
+from app.models.project import Project
 from app.schemas.telephony import (
     CallInitiateRequest, CallInitiateResponse,
     CallHangupRequest, WebRTCTokenResponse, CallStatusResponse,
@@ -25,6 +27,7 @@ from app.services.telephony_service import (
     initiate_call, hangup_call, start_audio_streaming,
     start_recording, generate_webrtc_token, verify_webhook_signature,
 )
+from app.services.ai_call_controller import AICallController, get_controller, remove_controller
 from app.websockets.call_events import call_event_manager
 
 router = APIRouter()
@@ -257,6 +260,58 @@ async def telnyx_webhook(request: Request, db: AsyncSession = Depends(get_db)):
         except Exception as e:
             logger.error(f"Failed to start recording: {e}")
 
+        # Create AI Call Controller for this session
+        try:
+            # Fetch lead + project info for AI context
+            lead_result = await db.execute(
+                select(Lead).where(Lead.id == session.leadId)
+            )
+            lead = lead_result.scalar_one_or_none()
+
+            project_info = {
+                "builderName": "CloseIQ",
+                "projectName": "Property",
+                "location": "",
+                "configs": [],
+                "priceRange": "",
+                "amenities": [],
+            }
+            lead_info = {
+                "name": lead.name if lead else "Customer",
+                "budget": "",
+                "configPref": "",
+                "source": "",
+                "language": "hi-IN",
+            }
+
+            if lead:
+                lead_info["budget"] = str(lead.budget) if lead.budget else ""
+                lead_info["configPref"] = lead.configPref or ""
+                lead_info["source"] = lead.source or ""
+                lead_info["language"] = lead.language or "hi-IN"
+
+                if lead.projectId:
+                    proj_result = await db.execute(
+                        select(Project).where(Project.id == lead.projectId)
+                    )
+                    project = proj_result.scalar_one_or_none()
+                    if project:
+                        project_info["projectName"] = project.name
+                        project_info["location"] = project.location or ""
+
+            controller = AICallController(
+                session_id=session_id,
+                call_control_id=call_control_id,
+                lead_info=lead_info,
+                project_info=project_info,
+            )
+
+            # Speak greeting in background (don't block webhook response)
+            asyncio.create_task(controller.speak_greeting())
+
+        except Exception as e:
+            logger.error(f"Failed to create AI controller: {e}")
+
     elif event_type == "call.hangup":
         session.callStatus = "completed"
         session.hangupCause = payload.get("hangup_cause", "normal_clearing")
@@ -265,6 +320,14 @@ async def telnyx_webhook(request: Request, db: AsyncSession = Depends(get_db)):
         duration = payload.get("duration_seconds")
         if duration:
             session.durationSeconds = int(duration)
+
+        # Save AI conversation transcript if controller exists
+        controller = get_controller(session_id)
+        if controller:
+            transcript = controller.get_full_transcript()
+            if transcript:
+                session.transcript = transcript
+            controller.cleanup()
 
         await call_event_manager.send(session_id, {
             "type": "call_status",

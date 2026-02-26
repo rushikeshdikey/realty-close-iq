@@ -1,5 +1,6 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { Phone } from 'lucide-react'
 import {
   AlertDialog,
@@ -22,6 +23,17 @@ interface QuickCallModalProps {
 }
 
 export function QuickCallModal({ isOpen, onClose, lead }: QuickCallModalProps) {
+  const router = useRouter()
+
+  const handleCallStarted = (sessionId: string) => {
+    onClose()
+    const params = new URLSearchParams({
+      name: lead?.name || '',
+      phone: lead?.phone || '',
+    })
+    router.push(`/call/${lead?.id}/${sessionId}?${params.toString()}`)
+  }
+
   return (
     <AlertDialog open={isOpen && !!lead} onOpenChange={(open) => { if (!open) onClose() }}>
       <AlertDialogContent className="max-w-md sm:max-w-md">
@@ -39,9 +51,7 @@ export function QuickCallModal({ isOpen, onClose, lead }: QuickCallModalProps) {
             leadId={lead.id}
             leadName={lead.name}
             leadPhone={lead.phone}
-            onCallStarted={() => {
-              // Keep modal open during call
-            }}
+            onCallStarted={handleCallStarted}
             onError={(error) => {
               console.error('Call error:', error)
             }}
