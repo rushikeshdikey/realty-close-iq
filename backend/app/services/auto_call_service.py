@@ -43,7 +43,7 @@ def _cuid() -> str:
 def _webhook_url() -> str:
     """Build the Telnyx webhook callback URL for auto-calls."""
     backend_url = settings.BACKEND_URL.rstrip("/")
-    return f"{backend_url}/api/telephony/webhook"
+    return f"{backend_url}/api/v1/telephony/webhook"
 
 
 def _encode_client_state(data: dict) -> str:

@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import traceback
 from typing import Optional
 
 from app.services.ai_agent_service import build_agent_system_prompt, generate_conversation_turn
@@ -90,10 +91,11 @@ class AICallController:
             await self._speak_text(greeting)
 
         except Exception as e:
-            logger.error(f"[{self.session_id}] Greeting failed: {e}")
+            logger.error(f"[{self.session_id}] Greeting failed: {e}\n{traceback.format_exc()}")
 
     async def on_transcript(self, text: str) -> None:
         """Called when a transcript chunk arrives from Sarvam STT."""
+        logger.info(f"[{self.session_id}] Received transcript: '{text[:80]}' (is_speaking={self.is_speaking}, is_ended={self.is_ended})")
         if self.is_ended or self.is_speaking or not text.strip():
             return
 
@@ -193,7 +195,7 @@ class AICallController:
             await speak_text(self.call_control_id, text, language=language)
             logger.info(f"[{self.session_id}] Telnyx speak: '{text[:60]}...'")
         except Exception as e:
-            logger.error(f"[{self.session_id}] Telnyx speak failed: {e}")
+            logger.error(f"[{self.session_id}] Telnyx speak failed: {e}\n{traceback.format_exc()}")
             # Last resort: try Sarvam TTS + playback_content
             try:
                 from app.services.language_service import get_tts_params
@@ -205,7 +207,7 @@ class AICallController:
                     await play_audio(self.call_control_id, audio_base64, audio_type="wav")
                     logger.info(f"[{self.session_id}] Played Sarvam TTS audio as fallback")
             except Exception as e2:
-                logger.error(f"[{self.session_id}] Both TTS methods failed: {e2}")
+                logger.error(f"[{self.session_id}] Both TTS methods failed: {e2}\n{traceback.format_exc()}")
 
     async def _end_call(self) -> None:
         """End the call gracefully."""

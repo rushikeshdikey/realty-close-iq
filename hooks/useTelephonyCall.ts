@@ -30,6 +30,7 @@ export function useTelephonyCall({
   const wsRef = useRef<WebSocket | null>(null)
   const retryCountRef = useRef(0)
   const pingIntervalRef = useRef<NodeJS.Timeout | null>(null)
+  const pollIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const fullTranscriptRef = useRef('')
   const mountedRef = useRef(true)
 
@@ -166,6 +167,71 @@ export function useTelephonyCall({
     }
   }, [sessionId, enabled, addTranscript, addInsight])
 
+  // HTTP polling fallback when WebSocket is not connected
+  useEffect(() => {
+    if (isConnected || callState === 'ended' || !sessionId || !enabled) {
+      // WS is connected or call ended — stop polling
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current)
+        pollIntervalRef.current = null
+      }
+      return
+    }
+
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api/telephony/call-status/${sessionId}`)
+        if (!res.ok || !mountedRef.current) return
+        const data = await res.json()
+        const status = data.status as string
+        if (status === 'ringing') setCallState('ringing')
+        else if (status === 'answered' || status === 'connected') setCallState('connected')
+        else if (status === 'completed' || status === 'ended') setCallState('ended')
+      } catch {
+        // Polling failed, will retry
+      }
+    }
+
+    poll() // immediate first poll
+    pollIntervalRef.current = setInterval(poll, 3000)
+
+    return () => {
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current)
+        pollIntervalRef.current = null
+      }
+    }
+  }, [isConnected, callState, sessionId, enabled])
+
+  // Fetch transcript from API when call ends (if WS didn't deliver any)
+  useEffect(() => {
+    if (callState !== 'ended' || !sessionId) return
+    if (transcript.length > 0) return // already have transcripts from WS
+
+    const fetchTranscript = async () => {
+      try {
+        const res = await fetch(`/api/telephony/call-status/${sessionId}`)
+        if (!res.ok || !mountedRef.current) return
+        const data = await res.json()
+        const saved = data.transcript as string | undefined
+        if (saved && saved.trim()) {
+          // Parse "Agent: ...\nLead: ..." format
+          for (const line of saved.split('\n')) {
+            const match = line.match(/^(Agent|Lead):\s*(.+)$/i)
+            if (match) {
+              const speaker = match[1].toLowerCase() === 'agent' ? 'agent' : 'lead'
+              addTranscript(speaker as 'agent' | 'lead', match[2])
+            }
+          }
+        }
+      } catch {
+        // Failed to fetch transcript
+      }
+    }
+
+    fetchTranscript()
+  }, [callState, sessionId, transcript.length, addTranscript])
+
   // Connect on mount
   useEffect(() => {
     mountedRef.current = true
@@ -175,6 +241,9 @@ export function useTelephonyCall({
       mountedRef.current = false
       if (pingIntervalRef.current) {
         clearInterval(pingIntervalRef.current)
+      }
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current)
       }
       if (wsRef.current) {
         wsRef.current.close()

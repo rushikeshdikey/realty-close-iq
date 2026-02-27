@@ -1,6 +1,7 @@
 """WebSocket handler for receiving forked call audio and piping to Sarvam STT."""
 
 import asyncio
+import audioop
 import base64
 import json
 import logging
@@ -29,12 +30,12 @@ async def _connect_sarvam_stt(language_code: str = "hi-IN"):
         additional_headers={},
     )
 
-    # Send config
+    # Send config — Sarvam receives linear PCM s16le at 8kHz
     await ws.send(json.dumps({
         "config": {
             "language_code": language_code,
             "model": "saaras:v3",
-            "sample_rate": 16000,
+            "sample_rate": 8000,
             "enable_vad": True,
         }
     }))
@@ -42,9 +43,26 @@ async def _connect_sarvam_stt(language_code: str = "hi-IN"):
     return ws
 
 
+def _resolve_language(session_id: str) -> str:
+    """Get the lead's language from the AI controller, default to hi-IN."""
+    controller = get_controller(session_id)
+    if controller:
+        return controller.lead_info.get("language", "hi-IN")
+    return "hi-IN"
+
+
 @router.websocket("/ws/audio/{session_id}")
 async def audio_stream_ws(websocket: WebSocket, session_id: str):
-    """Receive forked audio from Telnyx, pipe to Sarvam STT, push transcripts."""
+    """Receive forked audio from Telnyx, pipe to Sarvam STT, push transcripts.
+
+    Telnyx streaming sends JSON messages:
+      - {"event": "start", "start": {"media_format": {...}}} — stream config
+      - {"event": "media", "media": {"payload": "<base64>", ...}} — audio chunk
+      - {"event": "stop"} — stream ended
+
+    Audio is PCMU (mu-law) at 8 kHz.  Sarvam expects linear PCM s16le at 8 kHz,
+    so we decode mu-law → linear PCM before forwarding.
+    """
     await websocket.accept()
     logger.info(f"Audio stream connected for session {session_id}")
 
@@ -52,7 +70,10 @@ async def audio_stream_ws(websocket: WebSocket, session_id: str):
     last_objection: str | None = None
 
     try:
-        sarvam_ws = await _connect_sarvam_stt()
+        # Resolve language from AI controller (may be created by now)
+        language = _resolve_language(session_id)
+        sarvam_ws = await _connect_sarvam_stt(language_code=language)
+        logger.info(f"Sarvam STT connected for session {session_id}, language={language}")
 
         # Task to read STT responses
         async def read_stt():
@@ -62,9 +83,10 @@ async def audio_stream_ws(websocket: WebSocket, session_id: str):
                     data = json.loads(message)
                     if data.get("type") == "data":
                         transcript = data.get("data", {}).get("transcript", "")
-                        language = data.get("data", {}).get("language_code", "")
+                        lang = data.get("data", {}).get("language_code", "")
 
                         if transcript.strip():
+                            logger.info(f"[{session_id}] STT transcript: '{transcript[:80]}'")
                             # Pass transcript to AI controller (if active)
                             controller = get_controller(session_id)
                             if controller:
@@ -76,7 +98,7 @@ async def audio_stream_ws(websocket: WebSocket, session_id: str):
                                     "type": "transcript",
                                     "text": transcript,
                                     "speaker": "lead",
-                                    "language": language,
+                                    "language": lang,
                                 })
 
                             # Detect objections
@@ -92,19 +114,49 @@ async def audio_stream_ws(websocket: WebSocket, session_id: str):
 
         stt_task = asyncio.create_task(read_stt())
 
-        # Main loop: receive audio from Telnyx fork, forward to Sarvam
+        # Main loop: receive Telnyx streaming JSON, extract audio, forward to Sarvam
         while True:
-            raw = await websocket.receive_bytes()
+            # Telnyx sends JSON text frames (not binary)
+            raw = await websocket.receive_text()
 
-            # Telnyx sends audio in RTP-like format; extract PCM
-            # The audio is raw 16-bit PCM at 8kHz from Telnyx
-            # Sarvam expects 16kHz, so we may need to upsample
-            audio_b64 = base64.b64encode(raw).decode()
+            try:
+                msg = json.loads(raw)
+            except json.JSONDecodeError:
+                logger.warning(f"[{session_id}] Non-JSON message from Telnyx stream")
+                continue
+
+            event = msg.get("event")
+
+            if event == "start":
+                media_format = msg.get("start", {}).get("media_format", {})
+                logger.info(f"[{session_id}] Telnyx stream started: {media_format}")
+                continue
+
+            if event == "stop":
+                logger.info(f"[{session_id}] Telnyx stream stopped")
+                break
+
+            if event != "media":
+                continue
+
+            # Extract base64 audio payload from Telnyx media event
+            payload_b64 = msg.get("media", {}).get("payload")
+            if not payload_b64:
+                continue
+
+            # Decode base64 → raw PCMU bytes
+            pcmu_bytes = base64.b64decode(payload_b64)
+
+            # Convert PCMU (mu-law) → linear PCM s16le
+            pcm_bytes = audioop.ulaw2lin(pcmu_bytes, 2)  # 2 = 16-bit samples
+
+            # Re-encode as base64 for Sarvam
+            pcm_b64 = base64.b64encode(pcm_bytes).decode()
 
             await sarvam_ws.send(json.dumps({
                 "audio": {
-                    "data": audio_b64,
-                    "encoding": "audio/wav",
+                    "data": pcm_b64,
+                    "encoding": "pcm_s16le",
                     "sample_rate": 8000,
                 }
             }))
@@ -112,7 +164,7 @@ async def audio_stream_ws(websocket: WebSocket, session_id: str):
     except WebSocketDisconnect:
         logger.info(f"Audio stream disconnected for session {session_id}")
     except Exception as e:
-        logger.error(f"Audio stream error: {e}")
+        logger.error(f"Audio stream error for session {session_id}: {e}")
     finally:
         if sarvam_ws:
             try:
