@@ -22,12 +22,18 @@ async def _background_processor():
     from app.services.auto_call_service import process_pending_auto_calls
     from app.services.follow_up_sequence_service import process_due_sequences
 
+    # Wait 30s after startup before first run to let connections stabilize
+    await asyncio.sleep(30)
+
     while True:
         try:
-            async with async_session() as db:
-                await process_pending_auto_calls()
-                await process_due_sequences(db)
-                await db.commit()
+            async with asyncio.timeout(45):  # hard timeout per cycle
+                async with async_session() as db:
+                    await process_pending_auto_calls()
+                    await process_due_sequences(db)
+                    await db.commit()
+        except asyncio.TimeoutError:
+            logger.warning("Background processor timed out, will retry next cycle")
         except Exception:
             logger.exception("Background processor error")
         await asyncio.sleep(60)  # Run every 60 seconds
