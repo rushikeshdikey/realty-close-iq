@@ -24,6 +24,12 @@ def _client() -> anthropic.Anthropic:
     return anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
 
 
+def _async_client() -> anthropic.AsyncAnthropic:
+    if not settings.ANTHROPIC_API_KEY:
+        raise RuntimeError("ANTHROPIC_API_KEY is not configured")
+    return anthropic.AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
+
+
 def build_agent_system_prompt(project: dict, persona: dict) -> str:
     from app.services.language_service import get_prompt_instruction
     language = persona.get("language", "hi-IN")
@@ -186,7 +192,7 @@ async def generate_conversation_turn(
     turn_number: int,
     max_turns: int = 12,
 ) -> str:
-    client = _client()
+    client = _async_client()
 
     messages: list[dict] = []
     for msg in conversation_history:
@@ -195,17 +201,28 @@ async def generate_conversation_turn(
         else:
             messages.append({"role": "user", "content": msg["text"]})
 
+    # For agent greeting (empty history), provide a prompt to generate the opening line
+    if not messages and speaker == "agent":
+        messages.append({
+            "role": "user",
+            "content": "The customer just picked up the phone. Greet them warmly and introduce yourself and the project. Keep it to 1-2 sentences.",
+        })
+
     if not messages and speaker == "lead":
         messages.append({
             "role": "user",
             "content": "*Phone rings* You are receiving a sales call. Pick up and respond naturally with a greeting.",
         })
 
+    # Ensure messages is never empty (Claude API requires at least one message)
+    if not messages:
+        messages.append({"role": "user", "content": "Continue the conversation naturally."})
+
     if turn_number >= max_turns - 2 and speaker == "lead" and messages:
         last = messages[-1]
         last["content"] += "\n\n[This is the final exchange. Wrap up the call naturally. Include [CALL_END] at the end.]"
 
-    response = client.messages.create(
+    response = await client.messages.create(
         model="claude-haiku-4-5-20251001",
         max_tokens=150,
         system=system_prompt,

@@ -166,8 +166,8 @@ async def play_audio(call_control_id: str, audio_base64: str, audio_type: str = 
 async def speak_text(call_control_id: str, text: str, language: str = "en-US", voice: str = "female") -> None:
     """Use Telnyx built-in TTS to speak text into a call.
 
-    Fallback option when Sarvam TTS is unavailable.
     Telnyx speak natively supports: hi-IN, en-IN, en-US, etc.
+    Uses premium service level for better voice quality.
     """
     # Map to Telnyx-supported language codes
     telnyx_lang_map = {
@@ -187,6 +187,7 @@ async def speak_text(call_control_id: str, text: str, language: str = "en-US", v
             payload=text,
             language=telnyx_language,
             voice=voice,
+            service_level="premium",
             target_legs="both",
         )
 

@@ -182,31 +182,30 @@ class AICallController:
             self.is_speaking = False
 
     async def _speak_text(self, text: str) -> None:
-        """Convert text to speech via Sarvam and play into the Telnyx call.
+        """Speak text into the live Telnyx call.
 
-        Falls back to Telnyx built-in speak if Sarvam TTS fails.
+        Uses Telnyx built-in speak (most reliable, supports hi-IN natively).
+        Telnyx speak converts text to audio server-side — no base64/WAV issues.
         """
         language = self.lead_info.get("language", "hi-IN")
 
-        # Try Sarvam TTS first (better Hinglish quality)
-        try:
-            from app.services.language_service import get_tts_params
-            tts_params = get_tts_params(language)
-            audio_base64 = await text_to_speech(text, tts_params["language"], speaker=tts_params["speaker"])
-
-            if audio_base64:
-                await play_audio(self.call_control_id, audio_base64, audio_type="wav")
-                logger.info(f"[{self.session_id}] Played Sarvam TTS audio")
-                return
-        except Exception as e:
-            logger.warning(f"[{self.session_id}] Sarvam TTS failed, falling back to Telnyx speak: {e}")
-
-        # Fallback: Telnyx built-in TTS
         try:
             await speak_text(self.call_control_id, text, language=language)
-            logger.info(f"[{self.session_id}] Used Telnyx speak fallback")
+            logger.info(f"[{self.session_id}] Telnyx speak: '{text[:60]}...'")
         except Exception as e:
-            logger.error(f"[{self.session_id}] Both TTS methods failed: {e}")
+            logger.error(f"[{self.session_id}] Telnyx speak failed: {e}")
+            # Last resort: try Sarvam TTS + playback_content
+            try:
+                from app.services.language_service import get_tts_params
+                tts_params = get_tts_params(language)
+                audio_base64 = await text_to_speech(
+                    text, tts_params["language"], speaker=tts_params["speaker"]
+                )
+                if audio_base64:
+                    await play_audio(self.call_control_id, audio_base64, audio_type="wav")
+                    logger.info(f"[{self.session_id}] Played Sarvam TTS audio as fallback")
+            except Exception as e2:
+                logger.error(f"[{self.session_id}] Both TTS methods failed: {e2}")
 
     async def _end_call(self) -> None:
         """End the call gracefully."""

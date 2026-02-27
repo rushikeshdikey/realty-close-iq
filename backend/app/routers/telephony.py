@@ -261,6 +261,7 @@ async def telnyx_webhook(request: Request, db: AsyncSession = Depends(get_db)):
             logger.error(f"Failed to start recording: {e}")
 
         # Create AI Call Controller for this session
+        logger.info(f"Creating AI controller for session {session_id}, call_control_id={call_control_id}")
         try:
             # Fetch lead + project info for AI context
             lead_result = await db.execute(
