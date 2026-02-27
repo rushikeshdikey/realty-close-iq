@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import uuid
 
 from app.config import get_settings
-from app.database import get_db
+from app.database import get_db, async_session
 from app.dependencies import get_current_user
 from app.models.agent import Agent
 from app.models.lead import Lead
@@ -184,8 +184,12 @@ async def webrtc_token(
 
 
 @router.post("/webhook")
-async def telnyx_webhook(request: Request, db: AsyncSession = Depends(get_db)):
-    """Handle Telnyx call event webhooks."""
+async def telnyx_webhook(request: Request):
+    """Handle Telnyx call event webhooks.
+
+    NOTE: DB session is acquired lazily so webhook receipt is logged even
+    when the connection pool is saturated.
+    """
     logger.info(f"=== WEBHOOK RECEIVED === method={request.method} url={request.url}")
     # Verify webhook signature
     request_body = await request.body()
@@ -195,12 +199,12 @@ async def telnyx_webhook(request: Request, db: AsyncSession = Depends(get_db)):
         # Don't reject — Telnyx requires 200 OK; log and ignore
 
     body = json.loads(request_body)
-    logger.info(f"Webhook event_type: {body.get('data', {}).get('event_type', 'UNKNOWN')}")
     event_data = body.get("data", {})
     event_type = event_data.get("event_type", "")
     payload = event_data.get("payload", {})
+    logger.info(f"Webhook event_type: {event_type}")
 
-    # Decode client_state to get session ID
+    # Decode client_state to get session ID (no DB needed)
     client_state_b64 = payload.get("client_state", "")
     session_id = None
     if client_state_b64:
@@ -211,147 +215,156 @@ async def telnyx_webhook(request: Request, db: AsyncSession = Depends(get_db)):
             pass
 
     call_control_id = payload.get("call_control_id", "")
+    logger.info(f"Webhook: {event_type}, session_id={session_id}, call_control_id={call_control_id}")
 
-    # If no session_id from client_state, look up by call_control_id
-    if not session_id and call_control_id:
-        result = await db.execute(
-            select(CallSession).where(CallSession.telephonyCallId == call_control_id)
-        )
-        session = result.scalar_one_or_none()
-        if session:
-            session_id = session.id
+    # Acquire DB session lazily (not via Depends) so webhook receipt is
+    # always logged even when the pool is saturated.
+    try:
+        async with async_session() as db:
+            # If no session_id from client_state, look up by call_control_id
+            if not session_id and call_control_id:
+                result = await db.execute(
+                    select(CallSession).where(CallSession.telephonyCallId == call_control_id)
+                )
+                session = result.scalar_one_or_none()
+                if session:
+                    session_id = session.id
 
-    if not session_id:
-        logger.warning(f"Webhook received but no session found: {event_type}")
-        return {"status": "ok"}
+            if not session_id:
+                logger.warning(f"Webhook received but no session found: {event_type}")
+                return {"status": "ok"}
 
-    # Fetch session
-    result = await db.execute(select(CallSession).where(CallSession.id == session_id))
-    session = result.scalar_one_or_none()
-    if not session:
-        return {"status": "ok"}
+            # Fetch session
+            result = await db.execute(select(CallSession).where(CallSession.id == session_id))
+            session = result.scalar_one_or_none()
+            if not session:
+                return {"status": "ok"}
 
-    logger.info(f"Webhook: {event_type} for session {session_id}")
+            logger.info(f"Webhook processing: {event_type} for session {session_id}")
 
-    if event_type == "call.initiated":
-        session.callStatus = "initiated"
-        session.telephonyCallId = call_control_id
+            if event_type == "call.initiated":
+                session.callStatus = "initiated"
+                session.telephonyCallId = call_control_id
 
-    elif event_type == "call.ringing":
-        session.callStatus = "ringing"
-        await call_event_manager.send(session_id, {
-            "type": "call_status",
-            "status": "ringing",
-        })
+            elif event_type == "call.ringing":
+                session.callStatus = "ringing"
+                await call_event_manager.send(session_id, {
+                    "type": "call_status",
+                    "status": "ringing",
+                })
 
-    elif event_type == "call.answered":
-        session.callStatus = "answered"
-        await call_event_manager.send(session_id, {
-            "type": "call_status",
-            "status": "answered",
-        })
+            elif event_type == "call.answered":
+                session.callStatus = "answered"
+                await call_event_manager.send(session_id, {
+                    "type": "call_status",
+                    "status": "answered",
+                })
 
-        # Start audio streaming for STT
-        try:
-            stream_url = f"wss://{settings.BACKEND_URL.replace('http://', '').replace('https://', '')}/ws/audio/{session_id}"
-            await start_audio_streaming(call_control_id, stream_url)
-        except Exception as e:
-            logger.error(f"Failed to start audio streaming: {e}")
+                # Start audio streaming for STT
+                try:
+                    stream_url = f"wss://{settings.BACKEND_URL.replace('http://', '').replace('https://', '')}/ws/audio/{session_id}"
+                    await start_audio_streaming(call_control_id, stream_url)
+                except Exception as e:
+                    logger.error(f"Failed to start audio streaming: {e}")
 
-        # Start recording
-        try:
-            await start_recording(call_control_id)
-        except Exception as e:
-            logger.error(f"Failed to start recording: {e}")
+                # Start recording
+                try:
+                    await start_recording(call_control_id)
+                except Exception as e:
+                    logger.error(f"Failed to start recording: {e}")
 
-        # Create AI Call Controller for this session
-        logger.info(f"Creating AI controller for session {session_id}, call_control_id={call_control_id}")
-        try:
-            # Fetch lead + project info for AI context
-            lead_result = await db.execute(
-                select(Lead).where(Lead.id == session.leadId)
-            )
-            lead = lead_result.scalar_one_or_none()
-
-            project_info = {
-                "builderName": "CloseIQ",
-                "projectName": "Property",
-                "location": "",
-                "configs": [],
-                "priceRange": "",
-                "amenities": [],
-            }
-            lead_info = {
-                "name": lead.name if lead else "Customer",
-                "budget": "",
-                "configPref": "",
-                "source": "",
-                "language": "hi-IN",
-            }
-
-            if lead:
-                lead_info["budget"] = str(lead.budget) if lead.budget else ""
-                lead_info["configPref"] = lead.configPref or ""
-                lead_info["source"] = lead.source or ""
-                lead_info["language"] = lead.language or "hi-IN"
-
-                if lead.projectId:
-                    proj_result = await db.execute(
-                        select(Project).where(Project.id == lead.projectId)
+                # Create AI Call Controller for this session
+                logger.info(f"Creating AI controller for session {session_id}, call_control_id={call_control_id}")
+                try:
+                    # Fetch lead + project info for AI context
+                    lead_result = await db.execute(
+                        select(Lead).where(Lead.id == session.leadId)
                     )
-                    project = proj_result.scalar_one_or_none()
-                    if project:
-                        project_info["projectName"] = project.name
-                        project_info["location"] = project.location or ""
+                    lead = lead_result.scalar_one_or_none()
 
-            controller = AICallController(
-                session_id=session_id,
-                call_control_id=call_control_id,
-                lead_info=lead_info,
-                project_info=project_info,
-            )
+                    project_info = {
+                        "builderName": "CloseIQ",
+                        "projectName": "Property",
+                        "location": "",
+                        "configs": [],
+                        "priceRange": "",
+                        "amenities": [],
+                    }
+                    lead_info = {
+                        "name": lead.name if lead else "Customer",
+                        "budget": "",
+                        "configPref": "",
+                        "source": "",
+                        "language": "hi-IN",
+                    }
 
-            # Speak greeting in background (don't block webhook response)
-            asyncio.create_task(controller.speak_greeting())
+                    if lead:
+                        lead_info["budget"] = str(lead.budget) if lead.budget else ""
+                        lead_info["configPref"] = lead.configPref or ""
+                        lead_info["source"] = lead.source or ""
+                        lead_info["language"] = lead.language or "hi-IN"
 
-        except Exception as e:
-            logger.error(f"Failed to create AI controller: {e}")
+                        if lead.projectId:
+                            proj_result = await db.execute(
+                                select(Project).where(Project.id == lead.projectId)
+                            )
+                            project = proj_result.scalar_one_or_none()
+                            if project:
+                                project_info["projectName"] = project.name
+                                project_info["location"] = project.location or ""
 
-    elif event_type == "call.hangup":
-        session.callStatus = "completed"
-        session.hangupCause = payload.get("hangup_cause", "normal_clearing")
-        session.hangupSource = payload.get("hangup_source", "unknown")
+                    controller = AICallController(
+                        session_id=session_id,
+                        call_control_id=call_control_id,
+                        lead_info=lead_info,
+                        project_info=project_info,
+                    )
 
-        duration = payload.get("duration_seconds")
-        if duration:
-            session.durationSeconds = int(duration)
+                    # Speak greeting in background (don't block webhook response)
+                    asyncio.create_task(controller.speak_greeting())
 
-        # Save AI conversation transcript if controller exists
-        controller = get_controller(session_id)
-        if controller:
-            transcript = controller.get_full_transcript()
-            if transcript:
-                session.transcript = transcript
-            controller.cleanup()
+                except Exception as e:
+                    logger.error(f"Failed to create AI controller: {e}")
 
-        await call_event_manager.send(session_id, {
-            "type": "call_status",
-            "status": "completed",
-            "hangupCause": session.hangupCause,
-            "durationSeconds": session.durationSeconds,
-        })
+            elif event_type == "call.hangup":
+                session.callStatus = "completed"
+                session.hangupCause = payload.get("hangup_cause", "normal_clearing")
+                session.hangupSource = payload.get("hangup_source", "unknown")
 
-    elif event_type == "call.recording.saved":
-        recording_url = payload.get("recording_urls", {}).get("mp3")
-        if recording_url:
-            session.recordingUrl = recording_url
+                duration = payload.get("duration_seconds")
+                if duration:
+                    session.durationSeconds = int(duration)
 
-    elif event_type in ("call.speak.started", "call.speak.ended",
-                        "call.playback.started", "call.playback.ended"):
-        # Audio events — log but no state change needed
-        logger.debug(f"Audio event {event_type} for session {session_id}")
+                # Save AI conversation transcript if controller exists
+                ctrl = get_controller(session_id)
+                if ctrl:
+                    transcript_text = ctrl.get_full_transcript()
+                    if transcript_text:
+                        session.transcript = transcript_text
+                    ctrl.cleanup()
 
-    await db.commit()
+                await call_event_manager.send(session_id, {
+                    "type": "call_status",
+                    "status": "completed",
+                    "hangupCause": session.hangupCause,
+                    "durationSeconds": session.durationSeconds,
+                })
+
+            elif event_type == "call.recording.saved":
+                recording_url = payload.get("recording_urls", {}).get("mp3")
+                if recording_url:
+                    session.recordingUrl = recording_url
+
+            elif event_type in ("call.speak.started", "call.speak.ended",
+                                "call.playback.started", "call.playback.ended"):
+                # Audio events — log but no state change needed
+                logger.debug(f"Audio event {event_type} for session {session_id}")
+
+            await db.commit()
+
+    except Exception as e:
+        logger.error(f"Webhook DB error for {event_type}: {e}")
+
     return {"status": "ok"}
 
 
