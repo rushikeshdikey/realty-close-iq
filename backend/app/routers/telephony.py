@@ -100,6 +100,7 @@ async def initiate(
     # Place call via Telnyx
     webhook_url = f"{settings.BACKEND_URL}/api/v1/telephony/webhook"
     client_state = base64.b64encode(json.dumps({"sessionId": session_id}).encode()).decode()
+    logger.info(f"Initiating call: to={to_number}, from={did.phoneNumber}, webhook_url={webhook_url}, BACKEND_URL={settings.BACKEND_URL}")
 
     try:
         telnyx_result = await initiate_call(
@@ -185,13 +186,16 @@ async def webrtc_token(
 @router.post("/webhook")
 async def telnyx_webhook(request: Request, db: AsyncSession = Depends(get_db)):
     """Handle Telnyx call event webhooks."""
+    logger.info(f"=== WEBHOOK RECEIVED === method={request.method} url={request.url}")
     # Verify webhook signature
     request_body = await request.body()
+    logger.info(f"Webhook body length: {len(request_body)} bytes")
     if not verify_webhook_signature(request_body.decode(), request.headers):
         logger.warning("Invalid webhook signature received")
         # Don't reject — Telnyx requires 200 OK; log and ignore
-    
+
     body = json.loads(request_body)
+    logger.info(f"Webhook event_type: {body.get('data', {}).get('event_type', 'UNKNOWN')}")
     event_data = body.get("data", {})
     event_type = event_data.get("event_type", "")
     payload = event_data.get("payload", {})
