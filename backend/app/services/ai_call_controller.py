@@ -6,7 +6,7 @@ from typing import Optional
 
 from app.services.ai_agent_service import build_agent_system_prompt, generate_conversation_turn
 from app.services.sarvam_service import text_to_speech
-from app.services.telephony_service import play_audio, hangup_call
+from app.services.telephony_service import play_audio, speak_text, hangup_call
 from app.websockets.call_events import call_event_manager
 
 logger = logging.getLogger(__name__)
@@ -182,15 +182,31 @@ class AICallController:
             self.is_speaking = False
 
     async def _speak_text(self, text: str) -> None:
-        """Convert text to speech via Sarvam and play into the Telnyx call."""
+        """Convert text to speech via Sarvam and play into the Telnyx call.
+
+        Falls back to Telnyx built-in speak if Sarvam TTS fails.
+        """
+        language = self.lead_info.get("language", "hi-IN")
+
+        # Try Sarvam TTS first (better Hinglish quality)
         try:
-            language = self.lead_info.get("language", "hi-IN")
-            audio_base64 = await text_to_speech(text, language, speaker="priya")
+            from app.services.language_service import get_tts_params
+            tts_params = get_tts_params(language)
+            audio_base64 = await text_to_speech(text, tts_params["language"], speaker=tts_params["speaker"])
 
             if audio_base64:
                 await play_audio(self.call_control_id, audio_base64, audio_type="wav")
+                logger.info(f"[{self.session_id}] Played Sarvam TTS audio")
+                return
         except Exception as e:
-            logger.error(f"[{self.session_id}] TTS/playback failed: {e}")
+            logger.warning(f"[{self.session_id}] Sarvam TTS failed, falling back to Telnyx speak: {e}")
+
+        # Fallback: Telnyx built-in TTS
+        try:
+            await speak_text(self.call_control_id, text, language=language)
+            logger.info(f"[{self.session_id}] Used Telnyx speak fallback")
+        except Exception as e:
+            logger.error(f"[{self.session_id}] Both TTS methods failed: {e}")
 
     async def _end_call(self) -> None:
         """End the call gracefully."""

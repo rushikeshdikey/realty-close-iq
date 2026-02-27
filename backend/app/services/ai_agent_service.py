@@ -25,11 +25,9 @@ def _client() -> anthropic.Anthropic:
 
 
 def build_agent_system_prompt(project: dict, persona: dict) -> str:
-    lang_instruction = (
-        "Speak in natural conversational English (Indian English style)"
-        if persona.get("language") == "en-IN"
-        else "Speak in natural Hindi/Hinglish (mix of Hindi and English, the way Indian sales agents actually talk). If the customer speaks Marathi, respond in Marathi. If Gujarati, respond in Gujarati."
-    )
+    from app.services.language_service import get_prompt_instruction
+    language = persona.get("language", "hi-IN")
+    lang_instruction = get_prompt_instruction(language)
 
     configs = ', '.join(project.get('configs', [])) or 'Available'
     price_range = project.get('priceRange', '')

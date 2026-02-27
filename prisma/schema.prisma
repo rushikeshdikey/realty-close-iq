@@ -16,6 +16,9 @@ model Builder {
   didNumbers DIDNumber[]
   projects  Project[]
   leads     Lead[]
+  followUpSequences FollowUpSequence[]
+  portalWebhooks    PortalWebhook[]
+  whatsappMessages  WhatsAppMessage[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 }
@@ -33,6 +36,8 @@ model Agent {
   didNumbers   DIDNumber[]   @relation("AgentDIDs")
   leads        Lead[]
   callSessions CallSession[]
+  siteVisits   SiteVisit[]
+  portalWebhooks PortalWebhook[]
   createdAt    DateTime      @default(now())
 }
 
@@ -53,6 +58,8 @@ model Project {
   units       Unit[]
   scripts     Script[]
   leads       Lead[]
+  siteVisits  SiteVisit[]
+  portalWebhooks PortalWebhook[]
   createdAt   DateTime @default(now())
 }
 
@@ -93,6 +100,23 @@ model Lead {
   agent        Agent?        @relation(fields: [agentId], references: [id])
   callSessions CallSession[]
   followUps    FollowUp[]
+  siteVisits   SiteVisit[]
+  followUpSequence FollowUpSequence?
+  whatsappMessages WhatsAppMessage[]
+
+  // AI Lead Scoring
+  leadScore        Int?
+  scoreFactors     String?
+  lastScoredAt     DateTime?
+
+  // Auto-call tracking
+  autoCallScheduled Boolean  @default(false)
+  autoCallAttempts  Int      @default(0)
+
+  // Portal ingest metadata
+  portalLeadId     String?
+  portalSource     String?
+
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 }
@@ -143,6 +167,8 @@ model CallSession {
   ringDurationSeconds Int?
   hangupCause      String?
   hangupSource     String?
+  siteVisits       SiteVisit[]
+  whatsappMessages WhatsAppMessage[]
   createdAt        DateTime    @default(now())
 }
 
@@ -207,4 +233,89 @@ enum FollowUpType {
   WHATSAPP
   SMS
   SITE_VISIT
+}
+
+// ──────────────── NEW MODELS ────────────────
+
+model SiteVisit {
+  id            String          @id @default(cuid())
+  leadId        String
+  lead          Lead            @relation(fields: [leadId], references: [id])
+  projectId     String
+  project       Project         @relation(fields: [projectId], references: [id])
+  agentId       String?
+  agent         Agent?          @relation(fields: [agentId], references: [id])
+  scheduledAt   DateTime
+  status        SiteVisitStatus @default(SCHEDULED)
+  notes         String?
+  feedback      String?
+  callSessionId String?
+  callSession   CallSession?    @relation(fields: [callSessionId], references: [id])
+  reminderSent  Boolean         @default(false)
+  createdAt     DateTime        @default(now())
+}
+
+enum SiteVisitStatus {
+  SCHEDULED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+model FollowUpSequence {
+  id              String                  @id @default(cuid())
+  leadId          String                  @unique
+  lead            Lead                    @relation(fields: [leadId], references: [id])
+  builderId       String
+  builder         Builder                 @relation(fields: [builderId], references: [id])
+  status          FollowUpSequenceStatus  @default(ACTIVE)
+  currentStep     Int                     @default(0)
+  totalSteps      Int                     @default(5)
+  steps           Json?
+  nextActionAt    DateTime?
+  lastActionAt    DateTime?
+  lastActionType  String?
+  createdAt       DateTime                @default(now())
+}
+
+enum FollowUpSequenceStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  OPTED_OUT
+}
+
+model PortalWebhook {
+  id                    String   @id @default(cuid())
+  builderId             String
+  builder               Builder  @relation(fields: [builderId], references: [id])
+  portalName            String
+  webhookSecret         String
+  projectId             String?
+  project               Project? @relation(fields: [projectId], references: [id])
+  agentId               String?
+  agent                 Agent?   @relation(fields: [agentId], references: [id])
+  autoCallEnabled       Boolean  @default(true)
+  autoCallDelaySeconds  Int      @default(30)
+  isActive              Boolean  @default(true)
+  fieldMapping          Json?
+  leadsReceived         Int      @default(0)
+  createdAt             DateTime @default(now())
+}
+
+model WhatsAppMessage {
+  id                String       @id @default(cuid())
+  leadId            String
+  lead              Lead         @relation(fields: [leadId], references: [id])
+  builderId         String
+  builder           Builder      @relation(fields: [builderId], references: [id])
+  templateName      String
+  phoneNumber       String
+  status            String       @default("sent")
+  providerMessageId String?
+  errorMessage      String?
+  callSessionId     String?
+  callSession       CallSession? @relation(fields: [callSessionId], references: [id])
+  createdAt         DateTime     @default(now())
 }

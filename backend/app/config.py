@@ -30,9 +30,15 @@ class Settings(BaseSettings):
     TELNYX_CONNECTION_ID: str = ""
     TELNYX_SIP_OUTBOUND_PROFILE_ID: str = ""
 
+    # WhatsApp Business API (Interakt/Wati/Meta)
+    WHATSAPP_API_KEY: str = ""
+    WHATSAPP_API_URL: str = "https://api.interakt.ai/v1"
+    WHATSAPP_PHONE_NUMBER_ID: str = ""
+
     # App
     CORS_ORIGINS: str = "http://localhost:3000"
     BACKEND_URL: str = "http://localhost:8000"
+    FRONTEND_URL: str = "http://localhost:3000"
 
     # Load env files by absolute path so settings are stable regardless of launch cwd.
     model_config = {

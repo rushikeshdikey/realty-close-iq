@@ -15,10 +15,31 @@ import {
   Globe,
   Sparkles,
   Tag,
+  Target,
+  MapPin,
+  Send,
+  Zap,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { LeadActions } from '@/components/leads/LeadActions'
+
+function getScoreColor(score: number | null): string {
+  if (score === null) return 'bg-gray-100 text-gray-600'
+  if (score >= 80) return 'bg-green-100 text-green-700'
+  if (score >= 60) return 'bg-yellow-100 text-yellow-700'
+  if (score >= 40) return 'bg-orange-100 text-orange-700'
+  return 'bg-red-100 text-red-700'
+}
+
+function getScoreLabel(score: number | null): string {
+  if (score === null) return 'Not Scored'
+  if (score >= 80) return 'Hot'
+  if (score >= 60) return 'Warm'
+  if (score >= 40) return 'Moderate'
+  return 'Cold'
+}
 
 export default async function LeadDetailPage({
   params,
@@ -43,6 +64,11 @@ export default async function LeadDetailPage({
       followUps: {
         orderBy: { dueAt: 'asc' },
       },
+      siteVisits: {
+        orderBy: { scheduledAt: 'desc' },
+        include: { project: true },
+      },
+      followUpSequence: true,
     },
   })
 
@@ -100,7 +126,7 @@ export default async function LeadDetailPage({
         </Link>
       </Button>
 
-      {/* Header */}
+      {/* Header with Lead Score */}
       <Card>
         <CardContent className="p-6">
           <div className="flex items-start justify-between">
@@ -110,6 +136,11 @@ export default async function LeadDetailPage({
                 <Badge className={getLeadStatusColor(lead.status)}>
                   {lead.status.replace('_', ' ')}
                 </Badge>
+                {/* Lead Score Badge */}
+                <Badge className={getScoreColor(lead.leadScore)}>
+                  <Target className="w-3 h-3 mr-1" />
+                  {lead.leadScore !== null ? `${lead.leadScore}/100` : 'Score'} — {getScoreLabel(lead.leadScore)}
+                </Badge>
               </div>
               <div className="flex items-center gap-4 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1">
@@ -117,22 +148,29 @@ export default async function LeadDetailPage({
                   {lead.phone}
                 </span>
                 {lead.email && <span>{lead.email}</span>}
+                {lead.portalSource && (
+                  <span className="flex items-center gap-1">
+                    <Zap className="w-3.5 h-3.5" />
+                    via {lead.portalSource}
+                  </span>
+                )}
               </div>
               {lead.notes && (
                 <p className="text-sm text-muted-foreground mt-2">{lead.notes}</p>
               )}
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
+              <LeadActions leadId={lead.id} leadName={lead.name} leadPhone={lead.phone} />
               <Button asChild className="bg-purple-600 hover:bg-purple-700">
                 <Link href={`/call/${lead.id}/ai-demo`}>
                   <Sparkles className="w-4 h-4" />
-                  AI Demo Call
+                  AI Demo
                 </Link>
               </Button>
               <Button asChild className="bg-indigo-600 hover:bg-indigo-700">
                 <Link href={`/call/${lead.id}`}>
                   <Phone className="w-4 h-4" />
-                  Start Call
+                  Call
                 </Link>
               </Button>
             </div>
@@ -156,6 +194,53 @@ export default async function LeadDetailPage({
           </Card>
         ))}
       </div>
+
+      {/* Score Breakdown (if scored) */}
+      {lead.leadScore !== null && lead.scoreFactors && (
+        <Card>
+          <CardHeader className="border-b">
+            <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
+              <Target className="w-5 h-5" />
+              Lead Score Breakdown
+            </h2>
+          </CardHeader>
+          <CardContent className="p-6">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              {(() => {
+                try {
+                  const factors = JSON.parse(lead.scoreFactors as string)
+                  const labels: Record<string, string> = {
+                    budget_match: 'Budget Match',
+                    engagement: 'Engagement',
+                    recency: 'Recency',
+                    source_quality: 'Source Quality',
+                    status_progression: 'Status',
+                    call_outcome_bonus: 'Call Outcome',
+                  }
+                  const maxes: Record<string, number> = {
+                    budget_match: 25,
+                    engagement: 20,
+                    recency: 20,
+                    source_quality: 15,
+                    status_progression: 10,
+                    call_outcome_bonus: 10,
+                  }
+                  return Object.entries(factors).map(([key, value]) => (
+                    <div key={key} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                      <span className="text-sm text-muted-foreground">{labels[key] || key}</span>
+                      <span className="text-sm font-semibold">
+                        {value as number}/{maxes[key] || '?'}
+                      </span>
+                    </div>
+                  ))
+                } catch {
+                  return null
+                }
+              })()}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Call History */}
@@ -204,6 +289,62 @@ export default async function LeadDetailPage({
               ) : (
                 <div className="px-6 py-8 text-center text-sm text-muted-foreground">
                   No calls recorded yet.
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Site Visits */}
+        <Card>
+          <CardHeader className="border-b">
+            <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
+              <MapPin className="w-5 h-5" />
+              Site Visits
+            </h2>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="divide-y">
+              {lead.siteVisits.length > 0 ? (
+                lead.siteVisits.map((visit) => {
+                  const statusColors: Record<string, string> = {
+                    SCHEDULED: 'bg-blue-100 text-blue-700',
+                    CONFIRMED: 'bg-green-100 text-green-700',
+                    COMPLETED: 'bg-gray-100 text-gray-700',
+                    CANCELLED: 'bg-red-100 text-red-700',
+                    NO_SHOW: 'bg-orange-100 text-orange-700',
+                  }
+                  return (
+                    <div key={visit.id} className="px-6 py-4">
+                      <div className="flex items-start justify-between">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <Badge className={statusColors[visit.status] || ''}>
+                              {visit.status.replace('_', ' ')}
+                            </Badge>
+                            <span className="text-sm font-medium">{visit.project.name}</span>
+                          </div>
+                          <p className="text-xs text-muted-foreground flex items-center gap-1">
+                            <Calendar className="w-3 h-3" />
+                            {visit.scheduledAt.toLocaleDateString('en-IN', {
+                              weekday: 'short',
+                              day: 'numeric',
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </p>
+                          {visit.feedback && (
+                            <p className="text-xs text-muted-foreground italic">{visit.feedback}</p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })
+              ) : (
+                <div className="px-6 py-8 text-center text-sm text-muted-foreground">
+                  No site visits scheduled.
                 </div>
               )}
             </div>
@@ -265,6 +406,80 @@ export default async function LeadDetailPage({
                 </div>
               )}
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Follow-up Sequence */}
+        <Card>
+          <CardHeader className="border-b">
+            <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
+              <Zap className="w-5 h-5" />
+              Auto Follow-up Sequence
+            </h2>
+          </CardHeader>
+          <CardContent className="p-6">
+            {lead.followUpSequence ? (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <Badge className={
+                    lead.followUpSequence.status === 'ACTIVE'
+                      ? 'bg-green-100 text-green-700'
+                      : lead.followUpSequence.status === 'COMPLETED'
+                        ? 'bg-gray-100 text-gray-700'
+                        : 'bg-yellow-100 text-yellow-700'
+                  }>
+                    {lead.followUpSequence.status}
+                  </Badge>
+                  <span className="text-sm text-muted-foreground">
+                    Step {lead.followUpSequence.currentStep} / {lead.followUpSequence.totalSteps}
+                  </span>
+                </div>
+                {/* Progress bar */}
+                <div className="w-full bg-muted rounded-full h-2">
+                  <div
+                    className="bg-indigo-600 h-2 rounded-full transition-all"
+                    style={{
+                      width: `${(lead.followUpSequence.currentStep / lead.followUpSequence.totalSteps) * 100}%`,
+                    }}
+                  />
+                </div>
+                {/* Steps */}
+                {lead.followUpSequence.steps && Array.isArray(lead.followUpSequence.steps) && (
+                  <div className="space-y-2">
+                    {(lead.followUpSequence.steps as any[]).map((step: any, idx: number) => (
+                      <div
+                        key={idx}
+                        className={`flex items-center gap-3 text-sm p-2 rounded ${
+                          idx < lead.followUpSequence!.currentStep
+                            ? 'bg-green-50 text-green-700'
+                            : idx === lead.followUpSequence!.currentStep
+                              ? 'bg-blue-50 text-blue-700 font-medium'
+                              : 'text-muted-foreground'
+                        }`}
+                      >
+                        <span className="w-6 h-6 rounded-full bg-current/10 flex items-center justify-center text-xs font-bold">
+                          {idx + 1}
+                        </span>
+                        <Badge variant="outline" className="text-xs">{step.type}</Badge>
+                        <span className="flex-1 truncate">{step.message}</span>
+                        <span className="text-xs">{step.delayHours}h</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {lead.followUpSequence.nextActionAt && (
+                  <p className="text-xs text-muted-foreground">
+                    Next action: {lead.followUpSequence.nextActionAt.toLocaleDateString('en-IN', {
+                      day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+                    })}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="text-center text-sm text-muted-foreground py-4">
+                No auto follow-up sequence active.
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

@@ -1,0 +1,53 @@
+import { createHmac } from 'crypto'
+import { auth } from '@/lib/auth'
+import { NextResponse } from 'next/server'
+
+type SessionUser = {
+  id: string
+  name?: string | null
+  email?: string | null
+  role?: string
+  builderId?: string
+}
+
+function signBackendToken(user: SessionUser, secret: string): string {
+  const now = Math.floor(Date.now() / 1000)
+  const header = { alg: 'HS256', typ: 'JWT' }
+  const payload = {
+    id: user.id, sub: user.id, email: user.email ?? '', name: user.name ?? '',
+    role: user.role ?? '', builderId: user.builderId ?? '', iat: now, exp: now + 60 * 60,
+  }
+  const encodedHeader = Buffer.from(JSON.stringify(header)).toString('base64url')
+  const encodedPayload = Buffer.from(JSON.stringify(payload)).toString('base64url')
+  const signature = createHmac('sha256', secret).update(`${encodedHeader}.${encodedPayload}`).digest('base64url')
+  return `${encodedHeader}.${encodedPayload}.${signature}`
+}
+
+export async function POST(request: Request) {
+  try {
+    const session = await auth()
+    if (!session?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const backendUrl = process.env.NEXT_PUBLIC_API_URL || process.env.BACKEND_URL || 'http://localhost:8000'
+    const secret = process.env.NEXTAUTH_SECRET!
+    const token = signBackendToken(session.user as SessionUser, secret)
+    const body = await request.json()
+
+    const res = await fetch(`${backendUrl}/api/v1/whatsapp/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      return NextResponse.json({ error: data?.detail || 'Failed to send WhatsApp message', backend: data }, { status: res.status })
+    }
+    return NextResponse.json(data)
+  } catch (error) {
+    console.error('Failed to send WhatsApp message:', error)
+    return NextResponse.json({ error: 'Failed to send WhatsApp message' }, { status: 500 })
+  }
+}

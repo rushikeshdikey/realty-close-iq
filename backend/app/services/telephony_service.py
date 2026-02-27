@@ -150,12 +150,44 @@ async def stop_recording(call_control_id: str) -> None:
 
 
 async def play_audio(call_control_id: str, audio_base64: str, audio_type: str = "wav") -> None:
-    """Play base64-encoded audio into a live call."""
+    """Play base64-encoded audio into a live call.
+
+    target_legs='both' ensures audio is heard on both sides of the call.
+    """
     async with _get_telnyx_client() as client:
         await client.calls.actions.start_playback(
             call_control_id=call_control_id,
             playback_content=audio_base64,
             audio_type=audio_type,
+            target_legs="both",
+        )
+
+
+async def speak_text(call_control_id: str, text: str, language: str = "en-US", voice: str = "female") -> None:
+    """Use Telnyx built-in TTS to speak text into a call.
+
+    Fallback option when Sarvam TTS is unavailable.
+    Telnyx speak natively supports: hi-IN, en-IN, en-US, etc.
+    """
+    # Map to Telnyx-supported language codes
+    telnyx_lang_map = {
+        "hi-IN": "hi-IN",
+        "en-IN": "en-IN",
+        "mr-IN": "hi-IN",   # Fallback to Hindi for Marathi
+        "ta-IN": "en-IN",   # Fallback to English for South Indian
+        "te-IN": "en-IN",
+        "kn-IN": "en-IN",
+        "gu-IN": "hi-IN",   # Fallback to Hindi for Gujarati
+    }
+    telnyx_language = telnyx_lang_map.get(language, "en-US")
+
+    async with _get_telnyx_client() as client:
+        await client.calls.actions.speak(
+            call_control_id=call_control_id,
+            payload=text,
+            language=telnyx_language,
+            voice=voice,
+            target_legs="both",
         )
 
 

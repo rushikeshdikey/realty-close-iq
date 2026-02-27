@@ -341,6 +341,11 @@ async def telnyx_webhook(request: Request, db: AsyncSession = Depends(get_db)):
         if recording_url:
             session.recordingUrl = recording_url
 
+    elif event_type in ("call.speak.started", "call.speak.ended",
+                        "call.playback.started", "call.playback.ended"):
+        # Audio events — log but no state change needed
+        logger.debug(f"Audio event {event_type} for session {session_id}")
+
     await db.commit()
     return {"status": "ok"}
 

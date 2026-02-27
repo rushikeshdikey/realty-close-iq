@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import String, Float, DateTime, ForeignKey, func
+from sqlalchemy import String, Float, Integer, Boolean, DateTime, ForeignKey, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -23,6 +23,20 @@ class Lead(Base):
     builderId: Mapped[str] = mapped_column(String, ForeignKey("Builder.id"), nullable=False)
     projectId: Mapped[str | None] = mapped_column(String, ForeignKey("Project.id"), nullable=True)
     agentId: Mapped[str | None] = mapped_column(String, ForeignKey("Agent.id"), nullable=True)
+
+    # AI Lead Scoring
+    leadScore: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    scoreFactors: Mapped[str | None] = mapped_column(String, nullable=True)  # JSON string
+    lastScoredAt: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    # Auto-call tracking
+    autoCallScheduled: Mapped[bool] = mapped_column(Boolean, default=False)
+    autoCallAttempts: Mapped[int] = mapped_column(Integer, default=0)
+
+    # Portal ingest metadata
+    portalLeadId: Mapped[str | None] = mapped_column(String, nullable=True)  # external ID from portal
+    portalSource: Mapped[str | None] = mapped_column(String, nullable=True)  # which portal webhook
+
     createdAt: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updatedAt: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -31,3 +45,5 @@ class Lead(Base):
     agent = relationship("Agent", back_populates="leads")
     callSessions = relationship("CallSession", back_populates="lead")
     followUps = relationship("FollowUp", back_populates="lead")
+    siteVisits = relationship("SiteVisit", back_populates="lead")
+    followUpSequence = relationship("FollowUpSequence", back_populates="lead", uselist=False)
