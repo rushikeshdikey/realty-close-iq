@@ -16,6 +16,7 @@ dependencies = [
     "pydantic-settings>=2.6.0",
     "telnyx>=2.1.0",
     "websockets>=14.0",
+    "sarvamai>=4.0.0",
     "python-multipart>=0.0.12",
 ]
 

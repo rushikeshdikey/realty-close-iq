@@ -7,7 +7,7 @@ import json
 import logging
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-import websockets
+from sarvamai import AsyncSarvamAI
 
 from app.config import get_settings
 from app.services.objection_detector import detect_objection
@@ -17,30 +17,6 @@ from app.websockets.call_events import call_event_manager
 router = APIRouter()
 settings = get_settings()
 logger = logging.getLogger(__name__)
-
-
-async def _connect_sarvam_stt(language_code: str = "hi-IN"):
-    """Open a WebSocket to Sarvam STT streaming API."""
-    url = "wss://api.sarvam.ai/speech-to-text/ws"
-    subprotocol = f"api-subscription-key.{settings.SARVAM_API_KEY}"
-
-    ws = await websockets.connect(
-        url,
-        subprotocols=[subprotocol],
-        additional_headers={},
-    )
-
-    # Send config — Sarvam receives linear PCM s16le at 8kHz
-    await ws.send(json.dumps({
-        "config": {
-            "language_code": language_code,
-            "model": "saaras:v3",
-            "sample_rate": 8000,
-            "enable_vad": True,
-        }
-    }))
-
-    return ws
 
 
 def _resolve_language(session_id: str) -> str:
@@ -56,7 +32,7 @@ async def audio_stream_ws(websocket: WebSocket, session_id: str):
     """Receive forked audio from Telnyx, pipe to Sarvam STT, push transcripts.
 
     Telnyx streaming sends JSON messages:
-      - {"event": "start", "start": {"media_format": {...}}} — stream config
+      - {"event": "start", ...} — stream config
       - {"event": "media", "media": {"payload": "<base64>", ...}} — audio chunk
       - {"event": "stop"} — stream ended
 
@@ -72,43 +48,64 @@ async def audio_stream_ws(websocket: WebSocket, session_id: str):
     try:
         # Resolve language from AI controller (may be created by now)
         language = _resolve_language(session_id)
-        sarvam_ws = await _connect_sarvam_stt(language_code=language)
-        logger.info(f"Sarvam STT connected for session {session_id}, language={language}")
+        logger.info(f"Connecting Sarvam STT for session {session_id}, language={language}")
+
+        # Use Sarvam SDK to connect
+        client = AsyncSarvamAI(api_subscription_key=settings.SARVAM_API_KEY)
+
+        sarvam_ctx = client.speech_to_text_streaming.connect(
+            model="saaras:v3",
+            language_code=language,
+            sample_rate=8000,
+        )
+        sarvam_ws = await sarvam_ctx.__aenter__()
+        logger.info(f"Sarvam STT connected for session {session_id}")
 
         # Task to read STT responses
         async def read_stt():
             nonlocal last_objection
             try:
-                async for message in sarvam_ws:
-                    data = json.loads(message)
-                    if data.get("type") == "data":
-                        transcript = data.get("data", {}).get("transcript", "")
-                        lang = data.get("data", {}).get("language_code", "")
+                while True:
+                    try:
+                        response = await sarvam_ws.recv()
+                    except Exception as e:
+                        logger.error(f"[{session_id}] Sarvam recv error: {e}")
+                        break
 
+                    # Response can be a string (JSON) or an object
+                    if isinstance(response, str):
+                        try:
+                            data = json.loads(response)
+                        except json.JSONDecodeError:
+                            continue
+                    elif hasattr(response, 'transcript'):
+                        # SDK response object
+                        transcript = response.transcript or ""
+                        lang = getattr(response, 'language_code', language)
                         if transcript.strip():
                             logger.info(f"[{session_id}] STT transcript: '{transcript[:80]}'")
-                            # Pass transcript to AI controller (if active)
-                            controller = get_controller(session_id)
-                            if controller:
-                                # AI controller handles pushing to frontend
-                                await controller.on_transcript(transcript)
-                            else:
-                                # No AI controller — push directly to frontend
-                                await call_event_manager.send(session_id, {
-                                    "type": "transcript",
-                                    "text": transcript,
-                                    "speaker": "lead",
-                                    "language": lang,
-                                })
+                            await _handle_transcript(session_id, transcript, lang, last_objection)
+                            if hasattr(response, 'type') and response.type == 'final':
+                                last_objection = _check_objection(session_id, transcript, last_objection)
+                        continue
+                    else:
+                        data = response if isinstance(response, dict) else {}
 
-                            # Detect objections
-                            objection = detect_objection(transcript)
-                            if objection and objection != last_objection:
-                                last_objection = objection
-                                await call_event_manager.send(session_id, {
-                                    "type": "objection_detected",
-                                    "objectionType": objection,
-                                })
+                    # Handle JSON response format
+                    transcript = ""
+                    lang = language
+                    if data.get("type") == "data":
+                        transcript = data.get("data", {}).get("transcript", "")
+                        lang = data.get("data", {}).get("language_code", language)
+                    elif "transcript" in data:
+                        transcript = data.get("transcript", "")
+                        lang = data.get("language_code", language)
+
+                    if transcript.strip():
+                        logger.info(f"[{session_id}] STT transcript: '{transcript[:80]}'")
+                        await _handle_transcript(session_id, transcript, lang, last_objection)
+                        last_objection = _check_objection(session_id, transcript, last_objection)
+
             except Exception as e:
                 logger.error(f"STT read error: {e}")
 
@@ -153,13 +150,12 @@ async def audio_stream_ws(websocket: WebSocket, session_id: str):
             # Re-encode as base64 for Sarvam
             pcm_b64 = base64.b64encode(pcm_bytes).decode()
 
-            await sarvam_ws.send(json.dumps({
-                "audio": {
-                    "data": pcm_b64,
-                    "encoding": "pcm_s16le",
-                    "sample_rate": 8000,
-                }
-            }))
+            # Send via Sarvam SDK
+            await sarvam_ws.transcribe(
+                audio=pcm_b64,
+                encoding="pcm_s16le",
+                sample_rate=8000,
+            )
 
     except WebSocketDisconnect:
         logger.info(f"Audio stream disconnected for session {session_id}")
@@ -168,6 +164,38 @@ async def audio_stream_ws(websocket: WebSocket, session_id: str):
     finally:
         if sarvam_ws:
             try:
-                await sarvam_ws.close()
+                await sarvam_ctx.__aexit__(None, None, None)
             except Exception:
                 pass
+
+
+async def _handle_transcript(
+    session_id: str, transcript: str, language: str, last_objection: str | None
+):
+    """Route transcript to AI controller or directly to frontend."""
+    controller = get_controller(session_id)
+    if controller:
+        await controller.on_transcript(transcript)
+    else:
+        await call_event_manager.send(session_id, {
+            "type": "transcript",
+            "text": transcript,
+            "speaker": "lead",
+            "language": language,
+        })
+
+
+def _check_objection(
+    session_id: str, transcript: str, last_objection: str | None
+) -> str | None:
+    """Detect and broadcast objections, return new last_objection."""
+    objection = detect_objection(transcript)
+    if objection and objection != last_objection:
+        asyncio.create_task(
+            call_event_manager.send(session_id, {
+                "type": "objection_detected",
+                "objectionType": objection,
+            })
+        )
+        return objection
+    return last_objection
