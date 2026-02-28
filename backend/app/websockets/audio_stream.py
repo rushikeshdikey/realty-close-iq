@@ -1,7 +1,6 @@
-"""WebSocket handler for receiving forked call audio and piping to Sarvam STT."""
+"""WebSocket handler for receiving forked call audio and piping to ElevenLabs STT."""
 
 import asyncio
-import audioop
 import base64
 import json
 import logging
@@ -18,22 +17,32 @@ router = APIRouter()
 settings = get_settings()
 logger = logging.getLogger(__name__)
 
+# ElevenLabs STT WebSocket endpoint (India region for lower latency)
+ELEVENLABS_STT_URL = "wss://api.elevenlabs.io/v1/speech-to-text/realtime"
 
-async def _connect_sarvam_stt(language_code: str = "hi-IN"):
-    """Open a WebSocket to Sarvam STT streaming API.
 
-    Auth: ``api-subscription-key`` header (lowercase).
-    URL includes language-code as query param.
-    Ref: https://github.com/sarvamai/sarvam-streaming-apis
+async def _connect_elevenlabs_stt(language_code: str = "hi") -> websockets.WebSocketClientProtocol:
+    """Open a WebSocket to ElevenLabs Realtime STT.
+
+    Auth: ``xi-api-key`` header.
+    Audio format: ulaw_8000 (matches Telnyx PCMU directly — no conversion needed).
+    Commit strategy: VAD (voice activity detection) for automatic utterance detection.
     """
-    url = f"wss://api.sarvam.ai/speech-to-text/ws?language-code={language_code}"
+    params = (
+        f"?model_id=scribe_v1"
+        f"&audio_format=ulaw_8000"
+        f"&commit_strategy=vad"
+        f"&vad_silence_threshold_secs=1.5"
+        f"&language_code={language_code}"
+    )
+    url = ELEVENLABS_STT_URL + params
 
-    logger.info(f"Connecting to Sarvam STT: language={language_code}")
+    logger.info(f"Connecting to ElevenLabs STT: language={language_code}")
 
     ws = await websockets.connect(
         url,
         additional_headers={
-            "api-subscription-key": settings.SARVAM_API_KEY,
+            "xi-api-key": settings.ELEVENLABS_API_KEY,
         },
     )
 
@@ -41,61 +50,79 @@ async def _connect_sarvam_stt(language_code: str = "hi-IN"):
 
 
 def _resolve_language(session_id: str) -> str:
-    """Get the lead's language from the AI controller, default to hi-IN."""
+    """Get the lead's language from the AI controller, default to hi (Hindi)."""
     controller = get_controller(session_id)
     if controller:
-        return controller.lead_info.get("language", "hi-IN")
-    return "hi-IN"
+        lang = controller.lead_info.get("language", "hi-IN")
+        # ElevenLabs uses ISO 639-1 codes (e.g. "hi"), not BCP 47 (e.g. "hi-IN")
+        return lang.split("-")[0] if "-" in lang else lang
+    return "hi"
 
 
 @router.websocket("/ws/audio/{session_id}")
 async def audio_stream_ws(websocket: WebSocket, session_id: str):
-    """Receive forked audio from Telnyx, pipe to Sarvam STT, push transcripts.
+    """Receive forked audio from Telnyx, pipe to ElevenLabs STT, push transcripts.
 
     Telnyx streaming sends JSON messages:
       - {"event": "start", ...} — stream config
       - {"event": "media", "media": {"payload": "<base64>", ...}} — audio chunk
       - {"event": "stop"} — stream ended
 
-    Audio is PCMU (mu-law) at 8 kHz.  Sarvam expects linear PCM s16le at 8 kHz,
-    so we decode mu-law → linear PCM before forwarding.
+    Audio is PCMU (mu-law) at 8 kHz.  ElevenLabs STT accepts ulaw_8000 directly,
+    so we forward the base64 payload as-is without any conversion.
     """
     await websocket.accept()
     logger.info(f"Audio stream connected for session {session_id}")
 
-    sarvam_ws = None
+    elevenlabs_ws = None
     last_objection: str | None = None
 
     try:
         # Resolve language from AI controller (may be created by now)
         language = _resolve_language(session_id)
-        sarvam_ws = await _connect_sarvam_stt(language_code=language)
-        logger.info(f"Sarvam STT connected for session {session_id}, language={language}")
+        elevenlabs_ws = await _connect_elevenlabs_stt(language_code=language)
+        logger.info(f"ElevenLabs STT connected for session {session_id}, language={language}")
 
         # Task to read STT responses
         async def read_stt():
             nonlocal last_objection
             try:
-                async for message in sarvam_ws:
+                async for message in elevenlabs_ws:
                     try:
                         data = json.loads(message)
                     except (json.JSONDecodeError, TypeError):
                         logger.debug(f"[{session_id}] Non-JSON STT message: {str(message)[:100]}")
                         continue
 
-                    # Sarvam sends transcript in various formats
-                    transcript = ""
-                    lang = language
+                    msg_type = data.get("message_type", "")
 
-                    if data.get("type") == "data":
-                        transcript = data.get("data", {}).get("transcript", "")
-                        lang = data.get("data", {}).get("language_code", language)
-                    elif "transcript" in data:
-                        transcript = data.get("transcript", "")
-                        lang = data.get("language_code", language)
+                    if msg_type == "session_started":
+                        logger.info(f"[{session_id}] ElevenLabs STT session started")
+                        continue
+
+                    if msg_type in ("error", "auth_error", "quota_exceeded", "rate_limited"):
+                        logger.error(f"[{session_id}] ElevenLabs STT error: {data}")
+                        continue
+
+                    # Extract transcript from committed or partial messages
+                    transcript = ""
+                    if msg_type == "committed_transcript":
+                        transcript = data.get("text", "")
+                        logger.info(f"[{session_id}] STT committed: '{transcript[:80]}'")
+                    elif msg_type == "committed_transcript_with_timestamps":
+                        transcript = data.get("text", "")
+                        logger.info(f"[{session_id}] STT committed (ts): '{transcript[:80]}'")
+                    elif msg_type == "partial_transcript":
+                        # Partial transcripts — log but only process committed ones
+                        partial = data.get("text", "")
+                        if partial.strip():
+                            logger.debug(f"[{session_id}] STT partial: '{partial[:80]}'")
+                        continue
+                    else:
+                        logger.debug(f"[{session_id}] STT message_type={msg_type}")
+                        continue
 
                     if transcript.strip():
-                        logger.info(f"[{session_id}] STT transcript: '{transcript[:80]}'")
                         # Pass transcript to AI controller (if active)
                         controller = get_controller(session_id)
                         if controller:
@@ -105,7 +132,7 @@ async def audio_stream_ws(websocket: WebSocket, session_id: str):
                                 "type": "transcript",
                                 "text": transcript,
                                 "speaker": "lead",
-                                "language": lang,
+                                "language": language,
                             })
 
                         # Detect objections
@@ -121,7 +148,7 @@ async def audio_stream_ws(websocket: WebSocket, session_id: str):
 
         stt_task = asyncio.create_task(read_stt())
 
-        # Main loop: receive Telnyx streaming JSON, extract audio, forward to Sarvam
+        # Main loop: receive Telnyx streaming JSON, extract audio, forward to ElevenLabs
         while True:
             # Telnyx sends JSON text frames (not binary)
             raw = await websocket.receive_text()
@@ -151,22 +178,10 @@ async def audio_stream_ws(websocket: WebSocket, session_id: str):
             if not payload_b64:
                 continue
 
-            # Decode base64 → raw PCMU bytes
-            pcmu_bytes = base64.b64decode(payload_b64)
-
-            # Convert PCMU (mu-law) → linear PCM s16le
-            pcm_bytes = audioop.ulaw2lin(pcmu_bytes, 2)  # 2 = 16-bit samples
-
-            # Re-encode as base64 for Sarvam
-            pcm_b64 = base64.b64encode(pcm_bytes).decode()
-
-            # Send to Sarvam in the expected format
-            await sarvam_ws.send(json.dumps({
-                "audio": {
-                    "data": pcm_b64,
-                    "encoding": "pcm_s16le",
-                    "sample_rate": 8000,
-                }
+            # Send PCMU audio directly to ElevenLabs (ulaw_8000 — no conversion needed)
+            await elevenlabs_ws.send(json.dumps({
+                "message_type": "input_audio_chunk",
+                "audio_base_64": payload_b64,
             }))
 
     except WebSocketDisconnect:
@@ -174,8 +189,8 @@ async def audio_stream_ws(websocket: WebSocket, session_id: str):
     except Exception as e:
         logger.error(f"Audio stream error for session {session_id}: {e}")
     finally:
-        if sarvam_ws:
+        if elevenlabs_ws:
             try:
-                await sarvam_ws.close()
+                await elevenlabs_ws.close()
             except Exception:
                 pass

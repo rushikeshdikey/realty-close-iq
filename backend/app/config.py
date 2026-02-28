@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     SARVAM_API_KEY: str = ""
     SARVAM_BASE_URL: str = "https://api.sarvam.ai"
 
+    # ElevenLabs
+    ELEVENLABS_API_KEY: str = ""
+
     # Telnyx Telephony
     TELNYX_API_KEY: str = ""
     TELNYX_PUBLIC_KEY: str = ""
